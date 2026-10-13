@@ -117,70 +117,150 @@ if errorlevel 1 (
 echo [OK] Da cai dat va nap Java 25 thanh cong!
 
 :: -------------------------------------------------------------------------
+:: -------------------------------------------------------------------------
 :: 2. KIEM TRA VA NAP NODE.JS / NPM
 :: -------------------------------------------------------------------------
 :CHECK_NODE
-echo [*] Kiem tra moi truong Node.js / NPM...
-if exist "C:\Program Files\nodejs\node.exe" call :SET_NODE_PATH
+echo [*] Kiem tra moi truong Node.js / NPM (Frontend React)...
+
+set "FOUND_NODE="
+if exist "C:\Program Files\nodejs\node.exe" set "FOUND_NODE=C:\Program Files\nodejs"
+if "%FOUND_NODE%"=="" if exist "C:\Program Files (x86)\nodejs\node.exe" set "FOUND_NODE=C:\Program Files (x86)\nodejs"
+if "%FOUND_NODE%"=="" if exist "%LOCALAPPDATA%\Programs\node\node.exe" set "FOUND_NODE=%LOCALAPPDATA%\Programs\node"
+
+if not "%FOUND_NODE%"=="" (
+    set "PATH=%FOUND_NODE%;%PATH%"
+)
 
 where node >nul 2>nul
-if errorlevel 1 goto :INSTALL_NODE
-echo [OK] Da tim thay Node.js tren he thong.
-goto :CHECK_FRONTEND_DEPS
+if not errorlevel 1 (
+    for /f "tokens=*" %%g in ('node -v 2^>nul') do echo [OK] Da tim thay Node.js %%g tren he thong.
+    goto :CHECK_FRONTEND_DEPS
+)
 
 :INSTALL_NODE
-echo [CANH BAO] May ban chua cai Node.js.
+echo [CANH BAO] May ban chua co Node.js (Frontend React yeu cau Node.js LTS).
 set "AUTO_NODE=Y"
-set /p AUTO_NODE="Ban co muon tu dong cai dat Node.js LTS khong? [Y/n] (Nhan Enter de Cai): "
+set /p AUTO_NODE="Ban co muon tu dong cai dat Node.js LTS qua Winget khong? [Y/n] (Nhan Enter de Cai): "
 if /i "%AUTO_NODE%"=="N" (
     echo [BO QUA] Da bo qua cai dat Node.js. Frontend co the se khong the chay!
     goto :CHECK_FRONTEND_DEPS
 )
+
+where winget >nul 2>nul
+if errorlevel 1 (
+    echo [LOI] May ban chua co Windows Winget de tu dong cai.
+    echo Vui long tai va cai dat Node.js LTS thu cong tai: https://nodejs.org/
+    pause
+    goto :CHECK_FRONTEND_DEPS
+)
+
 echo Dang tai va cai dat Node.js LTS qua Windows Winget...
 winget install OpenJS.NodeJS.LTS --accept-package-agreements --accept-source-agreements
-if exist "C:\Program Files\nodejs\node.exe" call :SET_NODE_PATH
+
+:: Quet lai thu muc Node.js sau khi cai
+if exist "C:\Program Files\nodejs\node.exe" set "FOUND_NODE=C:\Program Files\nodejs"
+if "%FOUND_NODE%"=="" if exist "C:\Program Files (x86)\nodejs\node.exe" set "FOUND_NODE=C:\Program Files (x86)\nodejs"
+
+if not "%FOUND_NODE%"=="" (
+    set "PATH=%FOUND_NODE%;%PATH%"
+    setx PATH "%PATH%;%FOUND_NODE%" >nul 2>nul
+    for /f "tokens=*" %%g in ('node -v 2^>nul') do echo [OK] Da cai dat va nap Node.js %%g thanh cong!
+    goto :CHECK_FRONTEND_DEPS
+)
+
+:: Neu chua thay, nap lai PATH tu Registry
+for /f "tokens=2*" %%a in ('reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" /v Path 2^>nul') do set "SYS_PATH=%%b"
+for /f "tokens=2*" %%a in ('reg query "HKCU\Environment" /v Path 2^>nul') do set "USER_PATH=%%b"
+set "PATH=%SYS_PATH%;%USER_PATH%;%PATH%"
 
 where node >nul 2>nul
-if errorlevel 1 goto :RELOAD_SYS
+if errorlevel 1 (
+    echo [LOI] Khong the tu dong nhan dien Node.js sau khi cai.
+    echo Vui long mo lai file nay hoac cai dat thu cong tai: https://nodejs.org/
+    pause
+    goto :CHECK_FRONTEND_DEPS
+)
 echo [OK] Da cai dat va nap Node.js thanh cong!
 
 :: -------------------------------------------------------------------------
 :: 3. KIEM TRA VA TU DONG CAI DEPENDENCIES CHO FRONTEND (npm install)
 :: -------------------------------------------------------------------------
 :CHECK_FRONTEND_DEPS
-if exist "%~dp0frontend\node_modules" goto :START_SERVICES
+if exist "%~dp0frontend\node_modules\vite" goto :ALLOCATE_PORTS
 echo.
 echo [THONG BAO] Phat hien Frontend chua cai thu vien - Dang tu dong chay npm install...
 cd /d "%~dp0frontend"
 call npm install
+if errorlevel 1 (
+    echo [CANH BAO] npm install gap canh bao xung dot, dang thu lai voi --legacy-peer-deps...
+    call npm install --legacy-peer-deps
+)
 cd /d "%~dp0"
 echo [OK] Da cai dat xong thu vien Frontend!
 
 :: -------------------------------------------------------------------------
-:: 4. KHOI DONG BACKEND VA FRONTEND
+:: 4. KIEM TRA XUNG DOT CONG VA CHON CONG PHU HOP (PORT CONFLICT RESOLVER)
+:: -------------------------------------------------------------------------
+:ALLOCATE_PORTS
+echo.
+echo [*] Kiem tra xung dot cong mang (Port Check)...
+
+:: Kiem tra cong Backend (Mac dinh 8080)
+set "BE_PORT=8080"
+:LOOP_BE_PORT
+netstat -ano -p TCP | findstr /r ":%BE_PORT% " | findstr "LISTENING" >nul 2>nul
+if not errorlevel 1 (
+    echo [CANH BAO] Cong Backend %BE_PORT% dang bi chiem boi ung dung khac!
+    set /a BE_PORT+=1
+    goto :LOOP_BE_PORT
+)
+if not "%BE_PORT%"=="8080" (
+    echo [THONG BAO] Tu dong chuyen Backend Spring Boot sang cong moi: %BE_PORT%
+) else (
+    echo [OK] Cong Backend 8080 san sang.
+)
+
+:: Kiem tra cong Frontend (Mac dinh 5173)
+set "FE_PORT=5173"
+:LOOP_FE_PORT
+netstat -ano | findstr ":%FE_PORT%" | findstr "LISTENING" >nul 2>nul
+if not errorlevel 1 (
+    echo [CANH BAO] Cong Frontend %FE_PORT% dang bi chiem boi ung dung khac!
+    set /a FE_PORT+=1
+    goto :LOOP_FE_PORT
+)
+if not "%FE_PORT%"=="5173" (
+    echo [THONG BAO] Tu dong chuyen Frontend React Vite sang cong moi: %FE_PORT%
+) else (
+    echo [OK] Cong Frontend 5173 san sang.
+)
+
+:: -------------------------------------------------------------------------
+:: 5. KHOI DONG BACKEND VA FRONTEND
 :: -------------------------------------------------------------------------
 :START_SERVICES
 echo.
-echo [1/2] Dang mo cua so Backend Spring Boot (Java 25 - Port 8080)...
-start "Virtual Tune - Backend (Spring Boot)" /D "%~dp0backend" cmd /k "mvnw.cmd compile exec:java"
+echo [1/2] Dang mo cua so Backend Spring Boot (Java 25 - Port %BE_PORT%)...
+start "Virtual Tune - Backend (Spring Boot :%BE_PORT%)" /D "%~dp0backend" cmd /k "set \"JAVA_HOME=%JAVA_HOME%\" && set \"PATH=%JAVA_HOME%\bin;%%PATH%%\" && set \"SERVER_PORT=%BE_PORT%\" && echo [*] Dang khoi dong Spring Boot Backend tren cong %BE_PORT%... && mvnw.cmd compile exec:java -Dserver.port=%BE_PORT%"
 
-echo [2/2] Dang mo cua so Frontend React Vite (React 19 - Port 5173)...
-start "Virtual Tune - Frontend (React Vite)" /D "%~dp0frontend" cmd /k "npm run dev"
+echo [2/2] Dang mo cua so Frontend React Vite (React 19 - Port %FE_PORT%)...
+start "Virtual Tune - Frontend (React Vite :%FE_PORT%)" /D "%~dp0frontend" cmd /k "set \"PATH=%PATH%\" && set \"VITE_PORT=%FE_PORT%\" && set \"VITE_BACKEND_PORT=%BE_PORT%\" && echo [*] Dang khoi dong Vite Dev Server tren cong %FE_PORT% (Proxy toi Backend :%BE_PORT%)... && npm run dev -- --port %FE_PORT%"
 
 echo.
 echo =========================================================================
 echo   DA KHOI DONG HE THONG THANH CONG!
-echo   - Backend API          : http://localhost:8080
-echo   - Frontend Application : http://localhost:5173
+echo   - Backend API          : http://localhost:%BE_PORT%
+echo   - Frontend Application : http://localhost:%FE_PORT%
 echo =========================================================================
 echo   (2 ung dung dang chay trong 2 terminal rieng tren man hinh)
 echo.
 echo [3/3] Dang tu dong mo ung dung tren trinh duyet...
 timeout /t 3 /nobreak >nul 2>nul
-start http://localhost:5173
+start http://localhost:%FE_PORT%
 echo.
-echo Cua so dieu khien nay se tu dong dong sau 5 giay...
-timeout /t 5 /nobreak >nul 2>nul
+echo Cua so dieu khien nay se tu dong dong sau 7 giay...
+timeout /t 7 /nobreak >nul 2>nul
 exit
 
 :: -------------------------------------------------------------------------
