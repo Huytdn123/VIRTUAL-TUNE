@@ -21,28 +21,99 @@ echo.
 :: -------------------------------------------------------------------------
 :: 1. KIEM TRA VA NAP JAVA (JDK 25)
 :: -------------------------------------------------------------------------
-echo [*] Kiem tra moi truong Java...
-if exist "C:\Program Files\Java\jdk-25\bin\java.exe" call :SET_JAVA_PATH
+echo [*] Kiem tra moi truong Java 25 (Spring Boot Backend)...
 
-where java >nul 2>nul
-if errorlevel 1 goto :INSTALL_JAVA
-echo [OK] Da tim thay Java tren he thong.
-goto :CHECK_NODE
+:: Quet tim thu muc JDK 25 tren may
+set "FOUND_JDK25="
 
-:INSTALL_JAVA
-echo [CANH BAO] May ban chua co Java (JDK 25).
-set "AUTO_JAVA=Y"
-set /p AUTO_JAVA="Ban co muon tu dong cai dat Oracle JDK 25 khong? [Y/n] (Nhan Enter de Cai): "
-if /i "%AUTO_JAVA%"=="N" (
-    echo [BO QUA] Da bo qua cai dat Java. Backend co the se khong the chay!
+:: 1. Kiem tra thu muc mac dinh cua Oracle JDK
+for /d %%i in ("C:\Program Files\Java\jdk-25*") do (
+    if exist "%%i\bin\java.exe" set "FOUND_JDK25=%%i"
+)
+
+:: 2. Kiem tra thu muc Eclipse Adoptium / Temurin / Microsoft
+if "%FOUND_JDK25%"=="" (
+    for /d %%i in ("C:\Program Files\Eclipse Adoptium\jdk-25*") do (
+        if exist "%%i\bin\java.exe" set "FOUND_JDK25=%%i"
+    )
+)
+if "%FOUND_JDK25%"=="" (
+    for /d %%i in ("C:\Program Files\Microsoft\jdk-25*") do (
+        if exist "%%i\bin\java.exe" set "FOUND_JDK25=%%i"
+    )
+)
+
+:: 3. Kiem tra tu Registry
+if "%FOUND_JDK25%"=="" (
+    for /f "tokens=2*" %%a in ('reg query "HKLM\SOFTWARE\JavaSoft\JDK\25" /v JavaHome 2^>nul') do (
+        if exist "%%b\bin\java.exe" set "FOUND_JDK25=%%b"
+    )
+    for /f "tokens=2*" %%a in ('reg query "HKLM\SOFTWARE\JavaSoft\JDK\25.0.1" /v JavaHome 2^>nul') do (
+        if exist "%%b\bin\java.exe" set "FOUND_JDK25=%%b"
+    )
+)
+
+:: Neu tim thay thu muc JDK 25 thi nap ngay vao phien lam viec
+if not "%FOUND_JDK25%"=="" (
+    set "JAVA_HOME=%FOUND_JDK25%"
+    set "PATH=%FOUND_JDK25%\bin;%PATH%"
+    echo [OK] Da tim thay va nap Java 25: %FOUND_JDK25%
     goto :CHECK_NODE
 )
+
+:: Neu chua tim thay bang thu muc, kiem tra lenh java hien tai co phai ban 25 khong
+where java >nul 2>nul
+if not errorlevel 1 (
+    java -version 2>&1 | findstr /c:"25." >nul 2>nul
+    if not errorlevel 1 (
+        echo [OK] Da tim thay Java 25 tren he thong.
+        goto :CHECK_NODE
+    )
+)
+
+:INSTALL_JAVA
+echo [CANH BAO] May ban chua co Java 25 (Spring Boot 3.5 yeu cau JDK 25).
+set "AUTO_JAVA=Y"
+set /p AUTO_JAVA="Ban co muon tu dong cai dat Oracle JDK 25 qua Winget khong? [Y/n] (Nhan Enter de Cai): "
+if /i "%AUTO_JAVA%"=="N" (
+    echo [BO QUA] Da bo qua cai dat Java 25. Backend co the se gap loi 'release version 25 not supported'!
+    goto :CHECK_NODE
+)
+
 echo Dang tai va cai dat Oracle JDK 25 qua Windows Winget...
 winget install Oracle.JDK.25 --accept-package-agreements --accept-source-agreements
-if exist "C:\Program Files\Java\jdk-25\bin\java.exe" call :SET_JAVA_PATH
+
+:: Sau khi winget cai xong, quet lai thu muc JDK 25
+for /d %%i in ("C:\Program Files\Java\jdk-25*") do (
+    if exist "%%i\bin\java.exe" set "FOUND_JDK25=%%i"
+)
+if "%FOUND_JDK25%"=="" (
+    for /f "tokens=2*" %%a in ('reg query "HKLM\SOFTWARE\JavaSoft\JDK\25" /v JavaHome 2^>nul') do (
+        if exist "%%b\bin\java.exe" set "FOUND_JDK25=%%b"
+    )
+)
+
+:: Neu da tim thay thi nap ngay va setx de luu vinh vien cho may nguoi dung
+if not "%FOUND_JDK25%"=="" (
+    set "JAVA_HOME=%FOUND_JDK25%"
+    set "PATH=%FOUND_JDK25%\bin;%PATH%"
+    setx JAVA_HOME "%FOUND_JDK25%" >nul 2>nul
+    echo [OK] Da cai dat va nap Java 25 thanh cong tai: %FOUND_JDK25%!
+    goto :CHECK_NODE
+)
+
+:: Neu van chua thay, thu nap lai toan bo PATH tu Registry
+for /f "tokens=2*" %%a in ('reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" /v Path 2^>nul') do set "SYS_PATH=%%b"
+for /f "tokens=2*" %%a in ('reg query "HKCU\Environment" /v Path 2^>nul') do set "USER_PATH=%%b"
+set "PATH=%SYS_PATH%;%USER_PATH%;%PATH%"
 
 where java >nul 2>nul
-if errorlevel 1 goto :RELOAD_SYS
+if errorlevel 1 (
+    echo [LOI] Khong the tu dong nhan dien Java 25 sau khi cai.
+    echo Vui long mo lai file nay hoac tai thu cong tai: https://www.oracle.com/java/technologies/downloads/#java25
+    pause
+    exit /b
+)
 echo [OK] Da cai dat va nap Java 25 thanh cong!
 
 :: -------------------------------------------------------------------------
@@ -116,8 +187,13 @@ exit
 :: SUBROUTINES VA XU LY PHU
 :: -------------------------------------------------------------------------
 :SET_JAVA_PATH
-set "JAVA_HOME=C:\Program Files\Java\jdk-25"
-set "PATH=C:\Program Files\Java\jdk-25\bin;%PATH%"
+if not "%FOUND_JDK25%"=="" (
+    set "JAVA_HOME=%FOUND_JDK25%"
+    set "PATH=%FOUND_JDK25%\bin;%PATH%"
+) else (
+    set "JAVA_HOME=C:\Program Files\Java\jdk-25"
+    set "PATH=C:\Program Files\Java\jdk-25\bin;%PATH%"
+)
 goto :eof
 
 :SET_NODE_PATH
