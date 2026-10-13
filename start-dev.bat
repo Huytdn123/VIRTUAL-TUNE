@@ -187,7 +187,7 @@ echo [OK] Da cai dat va nap Node.js thanh cong!
 :: 3. KIEM TRA VA TU DONG CAI DEPENDENCIES CHO FRONTEND (npm install)
 :: -------------------------------------------------------------------------
 :CHECK_FRONTEND_DEPS
-if exist "%~dp0frontend\node_modules\vite" goto :START_SERVICES
+if exist "%~dp0frontend\node_modules\vite" goto :ALLOCATE_PORTS
 echo.
 echo [THONG BAO] Phat hien Frontend chua cai thu vien - Dang tu dong chay npm install...
 cd /d "%~dp0frontend"
@@ -200,30 +200,67 @@ cd /d "%~dp0"
 echo [OK] Da cai dat xong thu vien Frontend!
 
 :: -------------------------------------------------------------------------
-:: 4. KHOI DONG BACKEND VA FRONTEND
+:: 4. KIEM TRA XUNG DOT CONG VA CHON CONG PHU HOP (PORT CONFLICT RESOLVER)
+:: -------------------------------------------------------------------------
+:ALLOCATE_PORTS
+echo.
+echo [*] Kiem tra xung dot cong mang (Port Check)...
+
+:: Kiem tra cong Backend (Mac dinh 8080)
+set "BE_PORT=8080"
+:LOOP_BE_PORT
+netstat -ano -p TCP | findstr /r ":%BE_PORT% " | findstr "LISTENING" >nul 2>nul
+if not errorlevel 1 (
+    echo [CANH BAO] Cong Backend %BE_PORT% dang bi chiem boi ung dung khac!
+    set /a BE_PORT+=1
+    goto :LOOP_BE_PORT
+)
+if not "%BE_PORT%"=="8080" (
+    echo [THONG BAO] Tu dong chuyen Backend Spring Boot sang cong moi: %BE_PORT%
+) else (
+    echo [OK] Cong Backend 8080 san sang.
+)
+
+:: Kiem tra cong Frontend (Mac dinh 5173)
+set "FE_PORT=5173"
+:LOOP_FE_PORT
+netstat -ano | findstr ":%FE_PORT%" | findstr "LISTENING" >nul 2>nul
+if not errorlevel 1 (
+    echo [CANH BAO] Cong Frontend %FE_PORT% dang bi chiem boi ung dung khac!
+    set /a FE_PORT+=1
+    goto :LOOP_FE_PORT
+)
+if not "%FE_PORT%"=="5173" (
+    echo [THONG BAO] Tu dong chuyen Frontend React Vite sang cong moi: %FE_PORT%
+) else (
+    echo [OK] Cong Frontend 5173 san sang.
+)
+
+:: -------------------------------------------------------------------------
+:: 5. KHOI DONG BACKEND VA FRONTEND
 :: -------------------------------------------------------------------------
 :START_SERVICES
 echo.
-echo [1/2] Dang mo cua so Backend Spring Boot (Java 25 - Port 8080)...
-start "Virtual Tune - Backend (Spring Boot)" /D "%~dp0backend" cmd /k "set \"JAVA_HOME=%JAVA_HOME%\" && set \"PATH=%JAVA_HOME%\bin;%%PATH%%\" && echo [*] Dang khoi dong Spring Boot Backend (Java 25)... && mvnw.cmd compile exec:java"
+echo [1/2] Dang mo cua so Backend Spring Boot (Java 25 - Port %BE_PORT%)...
+start "Virtual Tune - Backend (Spring Boot :%BE_PORT%)" /D "%~dp0backend" cmd /k "set \"JAVA_HOME=%JAVA_HOME%\" && set \"PATH=%JAVA_HOME%\bin;%%PATH%%\" && set \"SERVER_PORT=%BE_PORT%\" && echo [*] Dang khoi dong Spring Boot Backend tren cong %BE_PORT%... && mvnw.cmd compile exec:java -Dserver.port=%BE_PORT%"
 
-echo [2/2] Dang mo cua so Frontend React Vite (React 19 - Port 5173)...
-start "Virtual Tune - Frontend (React Vite)" /D "%~dp0frontend" cmd /k "set \"PATH=%PATH%\" && echo [*] Dang khoi dong Vite Dev Server (React 19)... && npm run dev"
+echo [2/2] Dang mo cua so Frontend React Vite (React 19 - Port %FE_PORT%)...
+start "Virtual Tune - Frontend (React Vite :%FE_PORT%)" /D "%~dp0frontend" cmd /k "set \"PATH=%PATH%\" && set \"VITE_PORT=%FE_PORT%\" && set \"VITE_BACKEND_PORT=%BE_PORT%\" && echo [*] Dang khoi dong Vite Dev Server tren cong %FE_PORT% (Proxy toi Backend :%BE_PORT%)... && npm run dev -- --port %FE_PORT%"
 
 echo.
 echo =========================================================================
 echo   DA KHOI DONG HE THONG THANH CONG!
-echo   - Backend API          : http://localhost:8080
-echo   - Frontend Application : http://localhost:5173
+echo   - Backend API          : http://localhost:%BE_PORT%
+echo   - Frontend Application : http://localhost:%FE_PORT%
 echo =========================================================================
 echo   (2 ung dung dang chay trong 2 terminal rieng tren man hinh)
 echo.
 echo [3/3] Dang tu dong mo ung dung tren trinh duyet...
 timeout /t 3 /nobreak >nul 2>nul
-start http://localhost:5173
+start http://localhost:%FE_PORT%
 echo.
-echo Cua so dieu khien nay se tu dong dong sau 5 giay...
-timeout /t 5 /nobreak >nul 2>nul
+echo Cua so dieu khien nay se tu dong dong sau 7 giay...
+timeout /t 7 /nobreak >nul 2>nul
 exit
 
 :: -------------------------------------------------------------------------
