@@ -356,7 +356,7 @@ INSERT INTO dbo.parts (part_id, sku, part_name, category, brand, specifications,
 VALUES
 (1, 'BBS-FIR-992-TITAN', 'BBS LM Forged Monoblock 20"', 'Wheels & Rims', 'BBS Germany',
     'Iconic BBS multi-spoke modular forged design • PCD 5x114.3 / 5x112 • Gold finish',
-    215000000, 8600, '/images/bbs-lm-wheel.jpg', 'Ferrari 458 Spider, Porsche 911 Carrera (991), BMW Vision ConnectedDrive',
+    215000000, 8600, '/images/bbs-fi-r-wheel.jpg', 'Ferrari 458 Spider, Porsche 911 Carrera (991), BMW Vision ConnectedDrive',
     4.90, 'HOT / BESTSELLER', 8, 'PASS', '5x114.3', 20.0, 9.5, 35, 67.1, NULL, NULL,
     '/models/parts/ferrari-458/wheels/bbs-lm.glb', 'Forged Monoblock Alloy'),
 

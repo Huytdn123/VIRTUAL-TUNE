@@ -203,7 +203,7 @@ export default function WheelSelector({
                 isDark ? 'bg-black/50 border-white/15' : 'bg-white border-slate-200'
               }`}>
                 <img
-                  src={wheel.imageUrl || '/images/bbs-lm-wheel.jpg'}
+                  src={wheel.imageUrl || '/images/bbs-fi-r-wheel.jpg'}
                   alt={wheel.name || wheel.partName}
                   className="w-full h-full object-contain"
                 />
