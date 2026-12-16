@@ -1,6 +1,6 @@
 import axios from 'axios'
+import { API_BASE } from './client/httpClient'
 
-const API_BASE = '/api'
 const ENABLE_MOCK = true
 
 const client = axios.create({
