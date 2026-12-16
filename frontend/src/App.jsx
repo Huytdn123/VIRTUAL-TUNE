@@ -1,4 +1,4 @@
-import React, { useEffect, useState, Suspense, lazy } from 'react'
+import React, { useEffect, useState, Suspense } from 'react'
 import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { ThemeProvider } from './contexts/ThemeContext'
@@ -59,7 +59,10 @@ function isGlobalInterceptIgnored(target, pathname, clickable) {
     target.closest('input, textarea, select') ||
     pathname === '/login' ||
     pathname.startsWith('/configurator') ||
-    pathname.startsWith('/cars')
+    pathname.startsWith('/cars') ||
+    pathname.startsWith('/quotation') ||
+    pathname.startsWith('/inventory') ||
+    pathname.startsWith('/account')
   ) {
     return true
   }
@@ -75,12 +78,23 @@ function isGlobalInterceptIgnored(target, pathname, clickable) {
 function InteractiveAppWrapper() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { isReadOnly, subscription } = useAuth()
   const [toast, setToast] = useState(null)
 
   // Scroll to top when changing route
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [location.pathname])
+
+  useEffect(() => {
+    const handleSubReadOnly = (e) => {
+      const msg = e.detail?.message || 'Gói thuê bao của xưởng đã hết hạn hoặc bị khóa (chế độ chỉ xem).'
+      setToast({ message: msg, type: 'error' })
+      setTimeout(() => setToast(null), 4500)
+    }
+    window.addEventListener('vt:subscription-readonly', handleSubReadOnly)
+    return () => window.removeEventListener('vt:subscription-readonly', handleSubReadOnly)
+  }, [])
 
   useEffect(() => {
     const showToast = (message, type = 'success') => {
@@ -127,10 +141,22 @@ function InteractiveAppWrapper() {
       {/* Brand Compliant Login & Role Selection Modal */}
       <LoginModal />
 
+      {/* Read-only banner when garage subscription is EXPIRED or LOCKED */}
+      {isReadOnly && (
+        <div className="bg-amber-600 text-white text-xs font-['Montserrat'] font-semibold px-4 py-2 text-center flex items-center justify-center gap-2 z-40">
+          <span className="material-symbols-outlined text-base">warning</span>
+          <span>
+            {subscription?.effectiveStatus === 'LOCKED'
+              ? 'Xưởng đang bị khóa (chế độ chỉ xem). Vui lòng liên hệ quản trị viên nền tảng.'
+              : 'Gói dùng thử / thuê bao của xưởng đã hết hạn (chế độ chỉ xem). Vui lòng gia hạn gói để tạo hoặc chỉnh sửa dữ liệu.'}
+          </span>
+        </div>
+      )}
+
       {/* Professional Status Toast Notification */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 px-4 py-3 bg-[#0213B2] border border-white/20 text-white text-xs font-['Montserrat'] font-bold rounded-xl shadow-xl flex items-center gap-2.5 animate-in fade-in slide-in-from-bottom-4 duration-200">
-          <span className="material-symbols-outlined text-base text-white">check_circle</span>
+        <div className={`fixed bottom-6 right-6 z-50 px-4 py-3 border border-white/20 text-white text-xs font-['Montserrat'] font-bold rounded-xl shadow-xl flex items-center gap-2.5 animate-in fade-in slide-in-from-bottom-4 duration-200 ${toast.type === 'error' ? 'bg-red-600' : 'bg-[#0213B2]'}`}>
+          <span className="material-symbols-outlined text-base text-white">{toast.type === 'error' ? 'error' : 'check_circle'}</span>
           <span>{toast.message}</span>
         </div>
       )}
@@ -163,7 +189,7 @@ function InteractiveAppWrapper() {
             <Route 
               path="/inventory" 
               element={
-                <ProtectedRoute allowedRoles={['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'ADMIN']}>
+                <ProtectedRoute allowedRoles={['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'STAFF', 'ADMIN']}>
                   <PartsStorePage defaultTab="inventory" />
                 </ProtectedRoute>
               } 

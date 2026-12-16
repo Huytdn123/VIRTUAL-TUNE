@@ -3,9 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
 import ThemeToggle from './ThemeToggle'
-import NavbarNotifications from './navbar/NavbarNotifications'
-import NavbarUserMenu from './navbar/NavbarUserMenu'
-import NavbarMobileDrawer from './navbar/NavbarMobileDrawer'
 
 const logoImg = '/images/logo.jpg'
 
@@ -91,8 +88,8 @@ export const NAVIGATION_GROUPS = [
 
 const ROLE_ALLOWED_PATHS = {
   GUEST: ['/cars', '/configurator', '/warranty', '/shop'],
-  CAR_OWNER: ['/cars', '/configurator', '/quotation', '/warranty', '/shop'],
-  LEAD_TECHNICIAN: ['/cars', '/configurator', '/fitment', '/shop', '/inventory', '/warranty', '/dashboard'],
+  STAFF: ['/cars', '/configurator', '/shop', '/inventory', '/quotation', '/warranty'],
+  LEAD_TECHNICIAN: ['/cars', '/configurator', '/fitment', '/shop', '/inventory', '/quotation', '/warranty', '/dashboard'],
 }
 
 function getFilteredNavGroups(currentUser, role) {
@@ -151,7 +148,7 @@ function getNavThemeTokens(isDark) {
 
 function getRoleBadgeTextColor(role, tokens) {
   if (role === 'GARAGE_OWNER') return tokens.accentText
-  if (role === 'LEAD_TECHNICIAN') return '#16A34A'
+  if (role === 'LEAD_TECHNICIAN' || role === 'STAFF') return '#16A34A'
   return '#D97706'
 }
 
@@ -545,7 +542,7 @@ function MobileNavDrawer({ filteredGroups, currentPath, currentUser, isDark, tok
 export default function UnifiedNavbar() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { currentUser, role, logout, setLoginModalOpen, openLoginModal } = useAuth()
+  const { currentUser, role, logout, setLoginModalOpen } = useAuth()
   const { isDark } = useTheme()
   const [activeDropdown, setActiveDropdown] = useState(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)

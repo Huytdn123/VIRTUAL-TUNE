@@ -20,13 +20,13 @@ public class InventoryController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('GARAGE_OWNER', 'LEAD_TECHNICIAN', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('GARAGE_OWNER', 'LEAD_TECHNICIAN', 'STAFF', 'ADMIN')")
     public ResponseEntity<Map<String, Object>> getInventory() {
         return ResponseEntity.ok(inventoryService.getInventoryOverview());
     }
 
     @PostMapping("/procure")
-    @PreAuthorize("hasAnyRole('GARAGE_OWNER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('GARAGE_OWNER', 'LEAD_TECHNICIAN', 'ADMIN')")
     public ResponseEntity<ProcureResponse> procureParts(@RequestBody ProcureRequest req) {
         return ResponseEntity.ok(inventoryService.procureParts(req));
     }

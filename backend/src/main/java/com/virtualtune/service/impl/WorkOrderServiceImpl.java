@@ -18,12 +18,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @Transactional
 public class WorkOrderServiceImpl implements WorkOrderService {
+
+    private static final String WO_NOT_FOUND_PREFIX = "Work order not found with id: ";
+    private static final String STATUS_PENDING = "PENDING";
+    private static final String STATUS_IN_PROGRESS = "IN_PROGRESS";
+    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final WorkOrderRepository workOrderRepository;
     private final QuotationRepository quotationRepository;
@@ -46,20 +51,15 @@ public class WorkOrderServiceImpl implements WorkOrderService {
         Quotation quotation = quotationRepository.findById(request.getQuotationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Quotation not found with id: " + request.getQuotationId()));
 
-        // CRITICAL CONSTRAINT: Work order can ONLY be created from an APPROVED quotation
         if (!"APPROVED".equalsIgnoreCase(quotation.getStatus())) {
             throw new BadRequestException("Cannot create work order from quotation that is not APPROVED. Current quotation status: " + quotation.getStatus());
         }
 
-        // Prevent duplicate work order creation for the same quotation
         if (workOrderRepository.existsByQuotation_QuotationId(quotation.getQuotationId())) {
             throw new ConflictException("A work order has already been dispatched for quotation: " + quotation.getQuotationNumber());
         }
 
-        // Role check: Customer can only create work order for their own approved quotation
-        if (isCustomerOnly(principal) && !quotation.getCustomer().getUserId().equals(principal.getUserId())) {
-            throw new ForbiddenException("You cannot create a work order for another customer's quotation");
-        }
+        verifyQuotationOwnershipForWo(quotation, principal);
 
         User technician = null;
         if (request.getTechnicianId() != null) {
@@ -67,11 +67,8 @@ public class WorkOrderServiceImpl implements WorkOrderService {
                     .orElseThrow(() -> new ResourceNotFoundException("Technician not found with id: " + request.getTechnicianId()));
         }
 
-        long woSeq = workOrderRepository.count() + 101;
-        String woNumber = "WO-2026-" + String.format("%03d", woSeq);
-
         WorkOrder wo = new WorkOrder();
-        wo.setWorkOrderNumber(woNumber);
+        wo.setWorkOrderNumber("WO-2026-" + String.format("%03d", workOrderRepository.count() + 101));
         wo.setQuotation(quotation);
         wo.setCustomer(quotation.getCustomer());
         wo.setTechnician(technician);
@@ -79,102 +76,129 @@ public class WorkOrderServiceImpl implements WorkOrderService {
         wo.setVehicleModel(quotation.getCarModel());
         wo.setGarage(quotation.getGarage());
         wo.setBayNumber(request.getBayNumber() != null ? request.getBayNumber() : "Bay 01 - Dyno & Performance Alignment");
-        wo.setStatus(technician != null ? "IN_PROGRESS" : "PENDING");
+        wo.setStatus(technician != null ? STATUS_IN_PROGRESS : STATUS_PENDING);
         wo.setProgress(technician != null ? 15 : 0);
         wo.setPriority(request.getPriority() != null ? request.getPriority() : "NORMAL");
         wo.setNotes(request.getNotes() != null ? request.getNotes() : quotation.getNotes());
 
-        if ("IN_PROGRESS".equalsIgnoreCase(wo.getStatus())) {
-            wo.setStartedAt(LocalDateTime.now());
+        if (STATUS_IN_PROGRESS.equalsIgnoreCase(wo.getStatus())) {
+            wo.setStartedAt(LocalDateTime.now(VN_ZONE));
         }
 
-        WorkOrder saved = workOrderRepository.save(wo);
-        return mapToResponse(saved);
+        return mapToResponse(workOrderRepository.save(wo));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<WorkOrderResponse> getAllWorkOrders(UserPrincipal principal) {
-        if (isCustomerOnly(principal)) {
-            return workOrderRepository.findByCustomer_UserIdOrderByCreatedAtDesc(principal.getUserId())
-                    .stream().map(this::mapToResponse).collect(Collectors.toList());
+        if (isAdmin(principal)) {
+            return workOrderRepository.findAllByOrderByCreatedAtDesc().stream()
+                    .map(this::mapToResponse)
+                    .toList();
         }
-        return workOrderRepository.findAllByOrderByCreatedAtDesc()
-                .stream().map(this::mapToResponse).collect(Collectors.toList());
+        if (isGuestOnly(principal)) {
+            return workOrderRepository.findByCustomer_UserIdOrderByCreatedAtDesc(principal.getUserId()).stream()
+                    .map(this::mapToResponse)
+                    .toList();
+        }
+        Integer garageId = principal.getGarageId();
+        if (garageId == null) {
+            return List.of();
+        }
+        return workOrderRepository.findByGarage_GarageIdOrderByCreatedAtDesc(garageId).stream()
+                .map(this::mapToResponse)
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<WorkOrderResponse> getMyWorkOrders(UserPrincipal principal) {
-        if (isCustomerOnly(principal)) {
-            return workOrderRepository.findByCustomer_UserIdOrderByCreatedAtDesc(principal.getUserId())
-                    .stream().map(this::mapToResponse).collect(Collectors.toList());
-        } else if (isTechnician(principal)) {
-            return workOrderRepository.findByTechnician_UserIdOrderByCreatedAtDesc(principal.getUserId())
-                    .stream().map(this::mapToResponse).collect(Collectors.toList());
+        if (isAdmin(principal)) {
+            return workOrderRepository.findAllByOrderByCreatedAtDesc().stream()
+                    .map(this::mapToResponse)
+                    .toList();
         }
-        return workOrderRepository.findAllByOrderByCreatedAtDesc()
-                .stream().map(this::mapToResponse).collect(Collectors.toList());
+        if (isGuestOnly(principal)) {
+            return workOrderRepository.findByCustomer_UserIdOrderByCreatedAtDesc(principal.getUserId()).stream()
+                    .map(this::mapToResponse)
+                    .toList();
+        }
+        if (isStaffOrLead(principal)) {
+            return workOrderRepository.findByTechnician_UserIdOrderByCreatedAtDesc(principal.getUserId()).stream()
+                    .map(this::mapToResponse)
+                    .toList();
+        }
+        Integer garageId = principal.getGarageId();
+        if (garageId == null) {
+            return List.of();
+        }
+        return workOrderRepository.findByGarage_GarageIdOrderByCreatedAtDesc(garageId).stream()
+                .map(this::mapToResponse)
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public WorkOrderResponse getWorkOrderById(Long id, UserPrincipal principal) {
         WorkOrder wo = workOrderRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Work order not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException(WO_NOT_FOUND_PREFIX + id));
 
-        // Ownership access control
-        if (isCustomerOnly(principal) && !wo.getCustomer().getUserId().equals(principal.getUserId())) {
-            throw new ForbiddenException("You do not have permission to view another customer's work order");
-        }
-
+        verifyWorkOrderAccess(wo, principal);
         return mapToResponse(wo);
     }
 
     @Override
     public WorkOrderResponse assignTechnician(Long id, Long technicianId, String bayNumber, UserPrincipal principal) {
-        // Only Garage Owner or Admin can assign technicians
-        if (!isGarageOwnerOrAdmin(principal)) {
-            throw new ForbiddenException("Only Garage Owner or Admin can assign technicians to work orders");
+        if (!isGarageOwnerOrLeadOrAdmin(principal)) {
+            throw new ForbiddenException("Only Garage Owner, Lead Technician, or Admin can assign technicians to work orders");
         }
 
         WorkOrder wo = workOrderRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Work order not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException(WO_NOT_FOUND_PREFIX + id));
+
+        verifyWorkOrderAccess(wo, principal);
 
         User technician = userRepository.findById(technicianId)
                 .orElseThrow(() -> new ResourceNotFoundException("Technician not found with id: " + technicianId));
+
+        if (!isAdmin(principal)) {
+            Integer techGarageId = technician.getGarage() != null ? technician.getGarage().getGarageId() : null;
+            if (principal.getGarageId() == null || !principal.getGarageId().equals(techGarageId)) {
+                throw new ForbiddenException("Cannot assign technician from another garage");
+            }
+        }
 
         wo.setTechnician(technician);
         if (bayNumber != null && !bayNumber.trim().isEmpty()) {
             wo.setBayNumber(bayNumber.trim());
         }
-        if ("PENDING".equalsIgnoreCase(wo.getStatus())) {
-            wo.setStatus("IN_PROGRESS");
+        if (STATUS_PENDING.equalsIgnoreCase(wo.getStatus())) {
+            wo.setStatus(STATUS_IN_PROGRESS);
             if (wo.getProgress() == 0) {
                 wo.setProgress(20);
             }
             if (wo.getStartedAt() == null) {
-                wo.setStartedAt(LocalDateTime.now());
+                wo.setStartedAt(LocalDateTime.now(VN_ZONE));
             }
         }
-        wo.setUpdatedAt(LocalDateTime.now());
+        wo.setUpdatedAt(LocalDateTime.now(VN_ZONE));
 
-        WorkOrder saved = workOrderRepository.save(wo);
-        return mapToResponse(saved);
+        return mapToResponse(workOrderRepository.save(wo));
     }
 
     @Override
     public WorkOrderResponse updateStatus(Long id, String status, Integer progress, String notes, UserPrincipal principal) {
         WorkOrder wo = workOrderRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Work order not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException(WO_NOT_FOUND_PREFIX + id));
 
-        // Customers cannot modify work order execution status
-        if (isCustomerOnly(principal)) {
-            throw new ForbiddenException("Customers cannot modify work order operational execution status");
+        verifyWorkOrderAccess(wo, principal);
+
+        if (isGuestOnly(principal)) {
+            throw new ForbiddenException("Guests cannot modify work order operational execution status");
         }
 
         String targetStatus = status != null ? status.trim().toUpperCase() : wo.getStatus();
-        if (!List.of("PENDING", "IN_PROGRESS", "COMPLETED", "CANCELLED").contains(targetStatus)) {
+        if (!List.of(STATUS_PENDING, STATUS_IN_PROGRESS, "COMPLETED", "CANCELLED").contains(targetStatus)) {
             throw new BadRequestException("Invalid work order status: " + status + ". Allowed: PENDING, IN_PROGRESS, COMPLETED, CANCELLED");
         }
 
@@ -187,41 +211,93 @@ public class WorkOrderServiceImpl implements WorkOrderService {
         if (notes != null) {
             wo.setNotes(notes);
         }
-        wo.setUpdatedAt(LocalDateTime.now());
+        wo.setUpdatedAt(LocalDateTime.now(VN_ZONE));
 
-        WorkOrder saved = workOrderRepository.save(wo);
-        return mapToResponse(saved);
+        return mapToResponse(workOrderRepository.save(wo));
     }
 
-    private boolean isCustomerOnly(UserPrincipal principal) {
+    private void verifyQuotationOwnershipForWo(Quotation quotation, UserPrincipal principal) {
+        if (isGuestOnly(principal) && !quotation.getCustomer().getUserId().equals(principal.getUserId())) {
+            throw new ForbiddenException("You cannot create a work order for another customer's quotation");
+        }
+        if (!isAdmin(principal) && !isGuestOnly(principal)) {
+            Integer userGarageId = principal.getGarageId();
+            Integer quoteGarageId = quotation.getGarage() != null ? quotation.getGarage().getGarageId() : null;
+            if (userGarageId == null || !userGarageId.equals(quoteGarageId)) {
+                throw new ForbiddenException("Cannot create work order for a quotation outside your garage");
+            }
+        }
+    }
+
+    private void verifyWorkOrderAccess(WorkOrder wo, UserPrincipal principal) {
+        if (isAdmin(principal)) {
+            return;
+        }
+        if (isGuestOnly(principal)) {
+            if (wo.getCustomer() == null || !wo.getCustomer().getUserId().equals(principal.getUserId())) {
+                throw new ForbiddenException("You do not have permission to access another user's work order");
+            }
+            return;
+        }
+        Integer userGarageId = principal.getGarageId();
+        Integer woGarageId = wo.getGarage() != null ? wo.getGarage().getGarageId() : null;
+        if (userGarageId == null || !userGarageId.equals(woGarageId)) {
+            throw new ForbiddenException("Cannot access work orders outside your garage");
+        }
+    }
+
+    private boolean isAdmin(UserPrincipal principal) {
+        return principal != null && "ADMIN".equalsIgnoreCase(principal.getRole());
+    }
+
+    private boolean isGuestOnly(UserPrincipal principal) {
         if (principal == null) return true;
         String role = principal.getRole() != null ? principal.getRole().toUpperCase() : "";
-        return "CUSTOMER".equals(role) || "CAR_OWNER".equals(role);
+        return "GUEST".equals(role);
     }
 
-    private boolean isTechnician(UserPrincipal principal) {
+    private boolean isStaffOrLead(UserPrincipal principal) {
         if (principal == null) return false;
         String role = principal.getRole() != null ? principal.getRole().toUpperCase() : "";
-        return "TECHNICIAN".equals(role) || "LEAD_TECHNICIAN".equals(role);
+        return "STAFF".equals(role) || "LEAD_TECHNICIAN".equals(role);
     }
 
-    private boolean isGarageOwnerOrAdmin(UserPrincipal principal) {
+    private boolean isGarageOwnerOrLeadOrAdmin(UserPrincipal principal) {
         if (principal == null) return false;
         String role = principal.getRole() != null ? principal.getRole().toUpperCase() : "";
-        return "GARAGE_OWNER".equals(role) || "ADMIN".equals(role);
+        return "GARAGE_OWNER".equals(role) || "LEAD_TECHNICIAN".equals(role) || "ADMIN".equals(role);
     }
 
     private WorkOrderResponse mapToResponse(WorkOrder wo) {
         WorkOrderResponse dto = new WorkOrderResponse();
         dto.setId(wo.getWorkOrderId());
         dto.setWorkOrderNumber(wo.getWorkOrderNumber());
-        if (wo.getQuotation() != null) {
-            dto.setQuotationId(wo.getQuotation().getQuotationId());
-            dto.setQuotationNumber(wo.getQuotation().getQuotationNumber());
-            dto.setPartsTotal(wo.getQuotation().getPartsTotal());
-            dto.setLaborTotal(wo.getQuotation().getLaborTotal());
-            dto.setFinalTotal(wo.getQuotation().getFinalTotal());
-        }
+        populateQuotationFields(wo.getQuotation(), dto);
+        populateCustomerAndTechFields(wo, dto);
+        populateBuildAndGarageFields(wo, dto);
+        dto.setVehicleModel(wo.getVehicleModel());
+        dto.setBayNumber(wo.getBayNumber());
+        dto.setStatus(wo.getStatus());
+        dto.setProgress(wo.getProgress());
+        dto.setPriority(wo.getPriority());
+        dto.setNotes(wo.getNotes());
+        dto.setStartedAt(wo.getStartedAt());
+        dto.setCompletedAt(wo.getCompletedAt());
+        dto.setCreatedAt(wo.getCreatedAt());
+        dto.setUpdatedAt(wo.getUpdatedAt());
+        return dto;
+    }
+
+    private void populateQuotationFields(Quotation q, WorkOrderResponse dto) {
+        if (q == null) return;
+        dto.setQuotationId(q.getQuotationId());
+        dto.setQuotationNumber(q.getQuotationNumber());
+        dto.setPartsTotal(q.getPartsTotal());
+        dto.setLaborTotal(q.getLaborTotal());
+        dto.setFinalTotal(q.getFinalTotal());
+    }
+
+    private void populateCustomerAndTechFields(WorkOrder wo, WorkOrderResponse dto) {
         if (wo.getCustomer() != null) {
             dto.setCustomerId(wo.getCustomer().getUserId());
             dto.setCustomerName(wo.getCustomer().getFullName());
@@ -234,24 +310,16 @@ public class WorkOrderServiceImpl implements WorkOrderService {
                 dto.setTechnicianRole(wo.getTechnician().getRole().getRoleName());
             }
         }
+    }
+
+    private void populateBuildAndGarageFields(WorkOrder wo, WorkOrderResponse dto) {
         if (wo.getCarBuild() != null) {
             dto.setCarBuildId(wo.getCarBuild().getBuildId());
             dto.setCarBuildShareCode(wo.getCarBuild().getShareCode());
         }
-        dto.setVehicleModel(wo.getVehicleModel());
         if (wo.getGarage() != null) {
             dto.setGarageId(wo.getGarage().getGarageId());
             dto.setGarageName(wo.getGarage().getGarageName());
         }
-        dto.setBayNumber(wo.getBayNumber());
-        dto.setStatus(wo.getStatus());
-        dto.setProgress(wo.getProgress());
-        dto.setPriority(wo.getPriority());
-        dto.setNotes(wo.getNotes());
-        dto.setStartedAt(wo.getStartedAt());
-        dto.setCompletedAt(wo.getCompletedAt());
-        dto.setCreatedAt(wo.getCreatedAt());
-        dto.setUpdatedAt(wo.getUpdatedAt());
-        return dto;
     }
 }

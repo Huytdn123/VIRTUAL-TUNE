@@ -3,10 +3,12 @@ package com.virtualtune.model;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Entity
 @Table(name = "Garages")
 public class Garage {
+    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -49,28 +51,34 @@ public class Garage {
     @Column(name = "status", length = 20)
     private String status = "ACTIVE";
 
+    @Column(name = "display_name", length = 150)
+    private String displayName;
+
+    @Column(name = "logo_url", length = 500)
+    private String logoUrl;
+
+    @Column(name = "primary_color", length = 20)
+    private String primaryColor = "#0213B2";
+
+    @Column(name = "referral_code", unique = true, length = 30)
+    private String referralCode;
+
     @Column(name = "created_at")
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private LocalDateTime createdAt = LocalDateTime.now(VN_ZONE);
 
-    public Garage() {}
+    public Garage() {
+        // Default constructor for JPA
+    }
 
-    public Garage(Integer garageId, String garageCode, String garageName, String address, String city,
-                  String phone, String email, Integer totalBays, Integer activeBays,
-                  Long monthlyRevenueVnd, BigDecimal fitmentAccuracyRate, BigDecimal rating, String status) {
-        this.garageId = garageId;
+    public Garage(String garageCode, String garageName, String address, String city, String phone, String email) {
         this.garageCode = garageCode;
         this.garageName = garageName;
+        this.displayName = garageName;
         this.address = address;
         this.city = city;
         this.phone = phone;
         this.email = email;
-        this.totalBays = totalBays;
-        this.activeBays = activeBays;
-        this.monthlyRevenueVnd = monthlyRevenueVnd;
-        this.fitmentAccuracyRate = fitmentAccuracyRate;
-        this.rating = rating;
-        this.status = status;
-        this.createdAt = LocalDateTime.now();
+        this.createdAt = LocalDateTime.now(VN_ZONE);
     }
 
     public Integer getGarageId() { return garageId; }
@@ -111,6 +119,18 @@ public class Garage {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getDisplayName() { return displayName != null && !displayName.isBlank() ? displayName : garageName; }
+    public void setDisplayName(String displayName) { this.displayName = displayName; }
+
+    public String getLogoUrl() { return logoUrl; }
+    public void setLogoUrl(String logoUrl) { this.logoUrl = logoUrl; }
+
+    public String getPrimaryColor() { return primaryColor != null && !primaryColor.isBlank() ? primaryColor : "#0213B2"; }
+    public void setPrimaryColor(String primaryColor) { this.primaryColor = primaryColor; }
+
+    public String getReferralCode() { return referralCode; }
+    public void setReferralCode(String referralCode) { this.referralCode = referralCode; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

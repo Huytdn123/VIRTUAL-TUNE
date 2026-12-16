@@ -165,7 +165,7 @@ function InventoryPartsList({ loading, filteredParts, searchQuery, onResetFilter
  */
 export default function InventoryProcurementPage() {
   const { currentUser, role } = useAuth()
-  const isAuthorized = currentUser && ['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'ADMIN'].includes(role)
+  const isAuthorized = currentUser && ['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'STAFF', 'ADMIN'].includes(role)
 
   const [parts, setParts] = useState([])
   const [loading, setLoading] = useState(true)
@@ -202,7 +202,7 @@ export default function InventoryProcurementPage() {
 
   if (!isAuthorized) {
     return (
-      <ProtectedRoute allowedRoles={['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'ADMIN']} requireAuth={true}>
+      <ProtectedRoute allowedRoles={['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'STAFF', 'ADMIN']} requireAuth={true}>
         <div />
       </ProtectedRoute>
     )

@@ -14,7 +14,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Service
 public class InventoryServiceImpl implements InventoryService {
@@ -33,9 +32,9 @@ public class InventoryServiceImpl implements InventoryService {
             throw new UnauthorizedException("Full authentication is required");
         }
 
-        // CAR_OWNER cannot access internal inventory
-        if ("CAR_OWNER".equalsIgnoreCase(currentUser.getRole())) {
-            throw new ForbiddenException("End customers do not have permission to access internal garage inventory");
+        // GUEST cannot access internal inventory
+        if ("GUEST".equalsIgnoreCase(currentUser.getRole())) {
+            throw new ForbiddenException("Guests do not have permission to access internal garage inventory");
         }
 
         List<Part> parts = partRepository.findAll();
@@ -52,7 +51,7 @@ public class InventoryServiceImpl implements InventoryService {
             item.put("supplier", p.getBrand());
             item.put("status", p.getStockQuantity() != null && p.getStockQuantity() > 3 ? "IN_STOCK" : "LOW_STOCK");
             return item;
-        }).collect(Collectors.toList());
+        }).toList();
 
         Map<String, Object> res = new HashMap<>();
         res.put("success", true);
@@ -72,8 +71,9 @@ public class InventoryServiceImpl implements InventoryService {
         }
 
         if (!"GARAGE_OWNER".equalsIgnoreCase(currentUser.getRole())
+                && !"LEAD_TECHNICIAN".equalsIgnoreCase(currentUser.getRole())
                 && !"ADMIN".equalsIgnoreCase(currentUser.getRole())) {
-            throw new ForbiddenException("Only Garage Owners can initiate procurement orders");
+            throw new ForbiddenException("Only Garage Owners, Lead Technicians, or Admins can initiate procurement orders");
         }
 
         if (req != null && req.getSku() != null) {

@@ -13,26 +13,14 @@ public class UserDTO {
     private String role;
     private Integer garageId;
     private String garageName;
+    private GarageBrandingDTO garage;
+    private SubscriptionInfoDTO subscription;
     private String avatar;
     private String status;
     private List<String> permissions = new ArrayList<>();
 
-    public UserDTO() {}
-
-    public UserDTO(Long id, String username, String fullName, String email, String phone,
-                   String role, Integer garageId, String garageName, String avatar,
-                   String status, List<String> permissions) {
-        this.id = id;
-        this.username = username;
-        this.fullName = fullName;
-        this.email = email;
-        this.phone = phone;
-        this.role = role;
-        this.garageId = garageId;
-        this.garageName = garageName;
-        this.avatar = avatar;
-        this.status = status;
-        this.permissions = permissions != null ? permissions : new ArrayList<>();
+    public UserDTO() {
+        // Default constructor for serialization
     }
 
     public static UserDTO fromEntity(User user) {
@@ -42,19 +30,20 @@ public class UserDTO {
             user.getRole().getPermissions().forEach(p -> perms.add(p.getPermissionCode()));
         }
 
-        return new UserDTO(
-                user.getUserId(),
-                user.getUsername(),
-                user.getFullName(),
-                user.getEmail(),
-                user.getPhone(),
-                user.getRole() != null ? user.getRole().getRoleCode() : "GUEST",
-                user.getGarage() != null ? user.getGarage().getGarageId() : null,
-                user.getGarage() != null ? user.getGarage().getGarageName() : null,
-                user.getAvatarUrl(),
-                user.getStatus(),
-                perms
-        );
+        UserDTO dto = new UserDTO();
+        dto.setId(user.getUserId());
+        dto.setUsername(user.getUsername());
+        dto.setFullName(user.getFullName());
+        dto.setEmail(user.getEmail());
+        dto.setPhone(user.getPhone());
+        dto.setRole(user.getRole() != null ? user.getRole().getRoleCode() : "GUEST");
+        dto.setGarageId(user.getGarage() != null ? user.getGarage().getGarageId() : null);
+        dto.setGarageName(user.getGarage() != null ? user.getGarage().getGarageName() : null);
+        dto.setAvatar(user.getAvatarUrl());
+        dto.setStatus(user.getStatus());
+        dto.setPermissions(perms);
+        dto.setGarage(GarageBrandingDTO.fromEntity(user.getGarage()));
+        return dto;
     }
 
     public Long getId() { return id; }
@@ -80,6 +69,12 @@ public class UserDTO {
 
     public String getGarageName() { return garageName; }
     public void setGarageName(String garageName) { this.garageName = garageName; }
+
+    public GarageBrandingDTO getGarage() { return garage; }
+    public void setGarage(GarageBrandingDTO garage) { this.garage = garage; }
+
+    public SubscriptionInfoDTO getSubscription() { return subscription; }
+    public void setSubscription(SubscriptionInfoDTO subscription) { this.subscription = subscription; }
 
     public String getAvatar() { return avatar; }
     public void setAvatar(String avatar) { this.avatar = avatar; }

@@ -4,17 +4,21 @@ import com.virtualtune.model.Car;
 import com.virtualtune.model.Garage;
 import com.virtualtune.model.Part;
 import com.virtualtune.model.Permission;
+import com.virtualtune.model.Plan;
 import com.virtualtune.model.Quotation;
 import com.virtualtune.model.QuotationItem;
 import com.virtualtune.model.Role;
+import com.virtualtune.model.Subscription;
 import com.virtualtune.model.User;
 import com.virtualtune.model.WorkOrder;
 import com.virtualtune.repository.CarRepository;
 import com.virtualtune.repository.GarageRepository;
 import com.virtualtune.repository.PartRepository;
 import com.virtualtune.repository.PermissionRepository;
+import com.virtualtune.repository.PlanRepository;
 import com.virtualtune.repository.QuotationRepository;
 import com.virtualtune.repository.RoleRepository;
+import com.virtualtune.repository.SubscriptionRepository;
 import com.virtualtune.repository.UserRepository;
 import com.virtualtune.repository.WorkOrderRepository;
 import org.slf4j.Logger;
@@ -99,11 +103,25 @@ public class DataInitializer implements CommandLineRunner {
             PERM_CUSTOMIZE_3D,
             PERM_VIEW_WARRANTY
     );
-    private static final Set<String> CAR_OWNER_PERMISSION_CODES = Set.of(
+    private static final Set<String> STAFF_PERMISSION_CODES = Set.of(
+            PERM_EXECUTE_WORK_ORDER,
+            PERM_VALIDATE_FITMENT,
             PERM_CUSTOMIZE_3D,
-            PERM_REQUEST_QUOTE,
-            PERM_VIEW_WARRANTY
+            PERM_REQUEST_QUOTE
     );
+    private static final Set<String> GUEST_PERMISSION_CODES = Set.of(
+            PERM_CUSTOMIZE_3D
+    );
+
+    private record SeedUserSpec(
+            String username,
+            String fullName,
+            String email,
+            String phone,
+            Role role,
+            Garage garage,
+            String avatarUrl
+    ) {}
 
     private record StockWheelSpec(BigDecimal widthInch, int offsetEt, BigDecimal centerBoreMm, int brakeDiscMm) {}
 
@@ -125,6 +143,8 @@ public class DataInitializer implements CommandLineRunner {
     private final PermissionRepository permissionRepository;
     private final QuotationRepository quotationRepository;
     private final WorkOrderRepository workOrderRepository;
+    private final PlanRepository planRepository;
+    private final SubscriptionRepository subscriptionRepository;
     private final PasswordEncoder passwordEncoder;
 
     public DataInitializer(UserRepository userRepository,
@@ -135,6 +155,8 @@ public class DataInitializer implements CommandLineRunner {
                            PermissionRepository permissionRepository,
                            QuotationRepository quotationRepository,
                            WorkOrderRepository workOrderRepository,
+                           PlanRepository planRepository,
+                           SubscriptionRepository subscriptionRepository,
                            PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -144,6 +166,8 @@ public class DataInitializer implements CommandLineRunner {
         this.permissionRepository = permissionRepository;
         this.quotationRepository = quotationRepository;
         this.workOrderRepository = workOrderRepository;
+        this.planRepository = planRepository;
+        this.subscriptionRepository = subscriptionRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -161,44 +185,83 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void seedDatabase() {
+        ensurePlans();
         Garage garage = ensureDefaultGarage();
+        ensureDefaultSubscription(garage);
+
         List<Permission> allPerms = ensurePermissions();
         Set<Permission> allPermSet = new HashSet<>(allPerms);
         Set<Permission> techPermSet = filterPermissions(allPerms, TECH_PERMISSION_CODES);
-        Set<Permission> carPermSet = filterPermissions(allPerms, CAR_OWNER_PERMISSION_CODES);
+        Set<Permission> staffPermSet = filterPermissions(allPerms, STAFF_PERMISSION_CODES);
+        Set<Permission> guestPermSet = filterPermissions(allPerms, GUEST_PERMISSION_CODES);
 
         Role adminRole = ensureRole("ADMIN", ROLE_NAME_ADMIN, "Full system access, audit, security and multi-tenant management", "#EF4444", allPermSet);
         Role garageOwnerRole = ensureRole("GARAGE_OWNER", "Garage Owner (B2B)", "Executive management, bay dispatch, quotation approvals, team administration", "#6091C3", allPermSet);
         Role techLeadRole = ensureRole("LEAD_TECHNICIAN", "Master Technician", "Work order execution, kinematic alignment, 3D CAD fitment & tolerance appraisal", "#10B981", techPermSet);
-        ensureRole("TECHNICIAN", "Service Technician", "Work order execution, kinematic alignment, fitment inspection", "#10B981", techPermSet);
-        Role carOwnerRole = ensureRole("CAR_OWNER", "VIP Client (Car Owner)", "3D exterior studio staging, instant quotation request, digital warranty passport", "#F59E0B", carPermSet);
-        ensureRole("CUSTOMER", "Customer", "3D exterior studio staging, instant quotation request, digital warranty passport", "#F59E0B", carPermSet);
+        Role staffRole = ensureRole("STAFF", "Sales & Technician Staff", "3D consultation, CRM, quotation drafting within limit, work order updates", "#10B981", staffPermSet);
+        Role guestRole = ensureRole("GUEST", "Guest Viewer", "View shared 3D build links without login", "#F59E0B", guestPermSet);
 
         String defaultBcrypt = passwordEncoder.encode(DEFAULT_PASSWORD);
-        ensureDefaultUser(USER_ADMIN, defaultBcrypt, ROLE_NAME_ADMIN, "admin@virtualtune.com", "+84 901 000 001", adminRole, garage, "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150");
-        ensureDefaultUser(USER_ADMIN_GARAGE, defaultBcrypt, "Tuan Tran", "tuan.tran@autotune-saigon.vn", "+84 908 112 345", garageOwnerRole, garage, "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150");
-        ensureDefaultUser(USER_TECH_LEAD, defaultBcrypt, "Long Nguyen", "long.tech@autotune-saigon.vn", "+84 912 345 678", techLeadRole, garage, "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150");
-        ensureDefaultUser(USER_CUSTOMER_VIP, defaultBcrypt, "Khoi Dang", "khoi.dang@gmail.com", "+84 988 776 655", carOwnerRole, null, "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150");
-        ensureDefaultUser(USER_TECH_JUNIOR, defaultBcrypt, "Duc Vu", "duc.vu@autotune-saigon.vn", "+84 933 889 900", techLeadRole, garage, "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=150");
+        ensureDefaultUser(new SeedUserSpec(USER_ADMIN, ROLE_NAME_ADMIN, "admin@virtualtune.com", "+84 901 000 001", adminRole, garage, "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150"), defaultBcrypt);
+        ensureDefaultUser(new SeedUserSpec(USER_ADMIN_GARAGE, "Tuan Tran", "tuan.tran@autotune-saigon.vn", "+84 908 112 345", garageOwnerRole, garage, "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150"), defaultBcrypt);
+        ensureDefaultUser(new SeedUserSpec(USER_TECH_LEAD, "Long Nguyen", "long.tech@autotune-saigon.vn", "+84 912 345 678", techLeadRole, garage, "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150"), defaultBcrypt);
+        ensureDefaultUser(new SeedUserSpec(USER_CUSTOMER_VIP, "Khoi Dang", "khoi.dang@gmail.com", "+84 988 776 655", guestRole, null, "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150"), defaultBcrypt);
+        ensureDefaultUser(new SeedUserSpec(USER_TECH_JUNIOR, "Duc Vu", "duc.vu@autotune-saigon.vn", "+84 933 889 900", staffRole, garage, "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=150"), defaultBcrypt);
 
         ensureInitialParts();
     }
 
+    private void ensurePlans() {
+        if (planRepository.count() > 0) {
+            return;
+        }
+        planRepository.saveAll(List.of(
+                new Plan("STARTER", "Starter", 499000L, 4990000L)
+                        .withQuotas(5, 2, 50, "BASIC")
+                        .withFeatures(true, false, false, true, false),
+                new Plan("PRO", "Pro", 899000L, 8990000L)
+                        .withQuotas(15, 6, 500, "FULL")
+                        .withFeatures(true, true, false, true, true),
+                new Plan("BUSINESS", "Business", 1490000L, 14900000L)
+                        .withQuotas(null, null, null, "FULL")
+                        .withFeatures(true, true, true, true, true)
+        ));
+    }
+
     private Garage ensureDefaultGarage() {
         if (garageRepository.count() == 0) {
-            return garageRepository.save(new Garage(
-                    null,
+            Garage g = new Garage(
                     "GARAGE-SGN-01",
                     "AutoTune Saigon Performance Hub",
                     "12 Sala Boulevard, An Loi Dong, Thu Duc City",
                     "Ho Chi Minh City",
                     "+84 28 3888 9999",
-                    "contact@autotune-saigon.vn",
-                    4, 3, 845000000L,
-                    new BigDecimal("99.98"), new BigDecimal("4.95"), STATUS_ACTIVE
-            ));
+                    "contact@autotune-saigon.vn"
+            );
+            g.setTotalBays(4);
+            g.setActiveBays(3);
+            g.setMonthlyRevenueVnd(845000000L);
+            g.setFitmentAccuracyRate(new BigDecimal("99.98"));
+            g.setRating(new BigDecimal("4.95"));
+            g.setStatus(STATUS_ACTIVE);
+            g.setLogoUrl("/images/logo.jpg");
+            g.setPrimaryColor("#0213B2");
+            g.setReferralCode("VT-SGN01");
+            return garageRepository.save(g);
         }
         return garageRepository.findAll().get(0);
+    }
+
+    private void ensureDefaultSubscription(Garage garage) {
+        if (garage == null) return;
+        if (subscriptionRepository.findTopByGarage_GarageIdOrderByCreatedAtDesc(garage.getGarageId()).isPresent()) {
+            return;
+        }
+        Plan proPlan = planRepository.findByCodeIgnoreCase("PRO")
+                .orElseGet(() -> planRepository.findAll().stream().findFirst().orElse(null));
+        if (proPlan == null) return;
+        LocalDateTime now = LocalDateTime.now(APP_ZONE);
+        subscriptionRepository.save(new Subscription(garage, proPlan, "MONTHLY", "TRIAL", now, now.plusDays(14)));
     }
 
     private List<Permission> ensurePermissions() {
@@ -238,17 +301,11 @@ public class DataInitializer implements CommandLineRunner {
                 });
     }
 
-    private void ensureDefaultUser(String username,
-                                   String passwordHash,
-                                   String fullName,
-                                   String email,
-                                   String phone,
-                                   Role role,
-                                   Garage garage,
-                                   String avatarUrl) {
-        if (userRepository.findByUsername(username).isEmpty()) {
+    private void ensureDefaultUser(SeedUserSpec spec, String passwordHash) {
+        if (userRepository.findByUsername(spec.username()).isEmpty()) {
             userRepository.save(new User(
-                    null, username, passwordHash, fullName, email, phone, role, garage, avatarUrl, STATUS_ACTIVE
+                    null, spec.username(), passwordHash, spec.fullName(), spec.email(),
+                    spec.phone(), spec.role(), spec.garage(), spec.avatarUrl(), STATUS_ACTIVE
             ));
         }
     }

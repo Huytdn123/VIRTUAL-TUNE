@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react'
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react'
 import { authApi } from '../services/api'
 
 const AuthContext = createContext(null)
@@ -23,8 +23,8 @@ export function AuthProvider({ children }) {
 
   const [loginModalOpen, setLoginModalOpen] = useState(false)
 
-  const openLoginModal = () => setLoginModalOpen(true)
-  const closeLoginModal = () => setLoginModalOpen(false)
+  const openLoginModal = useCallback(() => setLoginModalOpen(true), [])
+  const closeLoginModal = useCallback(() => setLoginModalOpen(false), [])
 
   // Verify authentication session with backend on start
   useEffect(() => {
@@ -46,7 +46,7 @@ export function AuthProvider({ children }) {
         }
       }
     }
-    initAuth()
+    void initAuth()
   }, [])
 
   useEffect(() => {
@@ -58,10 +58,10 @@ export function AuthProvider({ children }) {
   }, [currentUser])
 
   // Real backend authentication
-  const login = async (username, password) => {
+  const login = useCallback(async (username, password) => {
     try {
       const res = await authApi.login(username.trim(), password)
-      if (res && res.success && res.token) {
+      if (res?.success && res?.token) {
         setToken(res.token)
         localStorage.setItem('vt_auth_token', res.token)
 
@@ -84,10 +84,10 @@ export function AuthProvider({ children }) {
       const errorMsg = err.response?.data?.message || 'Invalid username or password'
       return { success: false, message: errorMsg }
     }
-  }
+  }, [closeLoginModal])
 
   // Logout handler
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await authApi.logout()
     } catch {
@@ -97,30 +97,85 @@ export function AuthProvider({ children }) {
     setToken(null)
     localStorage.removeItem('vt_auth_token')
     localStorage.removeItem('vt_auth_user')
-  }
+  }, [])
 
-  const updateCurrentUser = (updatedUser) => {
+  const updateCurrentUser = useCallback((updatedUser) => {
     if (!updatedUser) return
     setCurrentUser(updatedUser)
     localStorage.setItem('vt_auth_user', JSON.stringify(updatedUser))
-  }
+  }, [])
+
+  const garage = currentUser?.garage || null
+  const subscription = currentUser?.subscription || null
+  const role = currentUser?.role || 'GUEST'
+  const isAuthenticated = Boolean(currentUser && token)
+  const isTrial = subscription?.effectiveStatus === 'TRIAL'
+  const trialDaysRemaining = subscription?.daysRemaining ?? 0
+  const isReadOnly = role !== 'ADMIN' && Boolean(subscription?.readOnly)
+  const planCode = subscription?.planCode || null
+
+  const hasFeature = useCallback((featureKey) => {
+    if (role === 'ADMIN') return true
+    if (!subscription || subscription.readOnly) return false
+    switch (featureKey) {
+      case 'whiteLabelLogo':
+        return Boolean(subscription.whiteLabelLogo)
+      case 'whiteLabelColor':
+        return Boolean(subscription.whiteLabelColor)
+      case 'hidePlatformBrand':
+        return Boolean(subscription.hidePlatformBrand)
+      case 'exportImage':
+        return Boolean(subscription.exportImage)
+      case 'exportVideo360':
+        return Boolean(subscription.exportVideo360)
+      case 'crmFull':
+        return subscription.crmLevel === 'FULL'
+      default:
+        return false
+    }
+  }, [role, subscription])
+
+  const contextValue = useMemo(() => ({
+    currentUser,
+    role,
+    isAuthenticated,
+    token,
+    garage,
+    subscription,
+    planCode,
+    isTrial,
+    trialDaysRemaining,
+    isReadOnly,
+    hasFeature,
+    login,
+    logout,
+    updateCurrentUser,
+    loginModalOpen,
+    setLoginModalOpen,
+    openLoginModal,
+    closeLoginModal
+  }), [
+    currentUser,
+    role,
+    isAuthenticated,
+    token,
+    garage,
+    subscription,
+    planCode,
+    isTrial,
+    trialDaysRemaining,
+    isReadOnly,
+    hasFeature,
+    login,
+    logout,
+    updateCurrentUser,
+    loginModalOpen,
+    openLoginModal,
+    closeLoginModal
+  ])
 
   return (
-    <AuthContext.Provider
-      value={{
-        currentUser,
-        role: currentUser?.role || 'GUEST',
-        isAuthenticated: Boolean(currentUser && token),
-        token,
-        login,
-        logout,
-        updateCurrentUser,
-        loginModalOpen,
-        setLoginModalOpen,
-        openLoginModal,
-        closeLoginModal
-      }}
-    >
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   )

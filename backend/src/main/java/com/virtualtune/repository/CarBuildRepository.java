@@ -11,7 +11,11 @@ import java.util.Optional;
 public interface CarBuildRepository extends JpaRepository<CarBuild, Long> {
     Optional<CarBuild> findByShareCode(String shareCode);
     List<CarBuild> findByUser_UserIdOrderByCreatedAtDesc(Long userId);
+    List<CarBuild> findByGarage_GarageIdOrderByCreatedAtDesc(Integer garageId);
     List<CarBuild> findTop10ByOrderByCreatedAtDesc();
+    List<CarBuild> findTop10ByGarage_GarageIdOrderByCreatedAtDesc(Integer garageId);
+    List<CarBuild> findTop10ByGarageIsNullOrderByCreatedAtDesc();
+    long countByGarage_GarageId(Integer garageId);
     List<CarBuild> findByCar_SlugAndBodyColorIgnoreCaseAndRimColorIgnoreCaseAndGlassColorIgnoreCaseOrderByCreatedAtDesc(
             String carSlug, String bodyColor, String rimColor, String glassColor);
 }
