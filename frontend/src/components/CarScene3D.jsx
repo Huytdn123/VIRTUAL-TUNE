@@ -1,13 +1,16 @@
 import React, { useRef, useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useGLTF, MeshReflectorMaterial, ContactShadows, Environment, Lightformer } from '@react-three/drei'
+import { useGLTF, useFBX, ContactShadows, Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
+import { WHEEL_FINISH_PRESETS, resolveWheelFinishPreset } from '../constants/configuratorPresets'
 
-// ─── Studio Environment Presets (3DTuning-style Clean Cyclorama / Dark / Midnight / Warm)
+export { WHEEL_FINISH_PRESETS, resolveWheelFinishPreset }
+
+// ─── Studio Environment Presets (Light / Dark Mode Synced 1:1) ────────────────
 export const STUDIO_THEMES = {
   DAYLIGHT_STUDIO: {
     id: 'DAYLIGHT_STUDIO',
-    name: 'White Studio',
+    name: 'Light Studio',
     bgCss: 'radial-gradient(ellipse 78% 48% at 50% 45%, rgba(255,255,255,0.72) 0%, rgba(242,244,247,0.18) 58%, rgba(145,152,163,0.18) 100%), linear-gradient(180deg, #c6cad0 0%, #eaedf1 28%, #f5f6f8 48%, #e2e5ea 58%, #c7ccd3 78%, #a6adb7 100%)',
     snapshotStops: ['#c6cad0', '#f5f6f8', '#a6adb7'],
     floorColor: '#dfe3e8',
@@ -17,49 +20,21 @@ export const STUDIO_THEMES = {
     accentLight: '#e2e8f0',
     ambientIntensity: 0.78,
     shadowOpacity: 0.78,
-    swatch: '#e8ecf1',
+    swatch: '#f1f5f9',
   },
   DARK_SHOWROOM: {
     id: 'DARK_SHOWROOM',
     name: 'Dark Studio',
-    bgCss: 'radial-gradient(circle at 50% 42%, #181a28 0%, #0b0c12 72%, #06070b 100%)',
-    snapshotStops: ['#121420', '#181a28', '#06070b'],
-    floorColor: '#090a12',
-    gridColor: '#ffffff',
-    gridOpacity: 0.06,
+    bgCss: 'radial-gradient(ellipse 78% 48% at 50% 45%, rgba(65, 80, 122, 0.34) 0%, rgba(24, 29, 46, 0.16) 58%, rgba(8, 10, 16, 0.2) 100%), linear-gradient(180deg, #0b0d14 0%, #151926 28%, #1d2233 48%, #161a28 58%, #0f121d 78%, #080a10 100%)',
+    snapshotStops: ['#0b0d14', '#1d2233', '#080a10'],
+    floorColor: '#121626',
+    gridColor: '#94a3b8',
+    gridOpacity: 0,
     isLight: false,
-    accentLight: '#4060ff',
-    ambientIntensity: 0.45,
-    shadowOpacity: 0.72,
-    swatch: '#121420',
-  },
-  MIDNIGHT_GARAGE: {
-    id: 'MIDNIGHT_GARAGE',
-    name: 'Midnight Neon',
-    bgCss: 'radial-gradient(circle at 50% 40%, #101c3a 0%, #060b18 70%, #03060f 100%)',
-    snapshotStops: ['#091228', '#101c3a', '#03060f'],
-    floorColor: '#060c1a',
-    gridColor: '#60a5fa',
-    gridOpacity: 0.11,
-    isLight: false,
-    accentLight: '#3b82f6',
-    ambientIntensity: 0.48,
-    shadowOpacity: 0.75,
-    swatch: '#0d1b3e',
-  },
-  SUNSET_LOFT: {
-    id: 'SUNSET_LOFT',
-    name: 'Sunset Loft',
-    bgCss: 'radial-gradient(circle at 50% 38%, #2a1d24 0%, #140e14 68%, #09070a 100%)',
-    snapshotStops: ['#1e141b', '#2a1d24', '#09070a'],
-    floorColor: '#130e13',
-    gridColor: '#fbbf24',
-    gridOpacity: 0.06,
-    isLight: false,
-    accentLight: '#f59e0b',
-    ambientIntensity: 0.5,
-    shadowOpacity: 0.7,
-    swatch: '#2c1c24',
+    accentLight: '#7dd3fc',
+    ambientIntensity: 0.76,
+    shadowOpacity: 0.85,
+    swatch: '#161b2c',
   },
 }
 
@@ -78,7 +53,11 @@ export const CAR_MODEL_FILES = {
 export const PART_MODEL_FILES = {
   'wheel-work-work-vsxx': '/models/parts/ferrari-458/wheels/work-vs-xx.glb',
   'wheel-work-vsxx-19':   '/models/parts/ferrari-458/wheels/work-vs-xx.glb',
+  'wheel-bbs-lm-20':      '/models/parts/ferrari-458/wheels/bbs-lm.glb',
   'spoiler-bcl-wing':     '/models/parts/ferrari-458/spoilers/big-country-labs-style-wing.glb',
+  'spoiler-gt3-wing':     '/models/parts/ferrari-458/spoilers/free_gt3_spoiler_v01.fbx',
+  'brakes-brembo-gt':     '/models/parts/ferrari-458/brakes/brembo-gt-brakes.glb',
+  'exhaust-akrapovic':    '/models/parts/ferrari-458/exhaust/akrapovic-exhaust-tips.glb',
 }
 
 // ─── Dynamic Paint Finish Presets (3DTuning-style Clearcoat/Matte/Pearl) ──────
@@ -93,13 +72,7 @@ export const BODY_FINISH_PRESETS = {
   'Custom':   { metalness: 0.75, roughness: 0.26, clearcoat: 1.0,  clearcoatRoughness: 0.04, iridescence: 0.0,  envMapIntensity: 1.5 },
 }
 
-// ─── Dynamic Aftermarket Wheel Finishes ───────────────────────────────────────
-export const WHEEL_FINISH_PRESETS = {
-  'GLOSS_BLACK': { id: 'GLOSS_BLACK', name: 'Gloss Black', hex: '#111111', metalness: 0.85, roughness: 0.15 },
-  'SATIN_BLACK': { id: 'SATIN_BLACK', name: 'Satin Black', hex: '#222222', metalness: 0.60, roughness: 0.45 },
-  'SILVER':      { id: 'SILVER',      name: 'Silver',      hex: '#d8d8d8', metalness: 0.90, roughness: 0.25 },
-  'GUNMETAL':    { id: 'GUNMETAL',    name: 'Gunmetal',    hex: '#3e4146', metalness: 0.85, roughness: 0.30 },
-}
+// Wheel finish presets live in ../constants/configuratorPresets (re-exported above)
 
 // ─── Brake Disc (Rotor) Presets ───────────────────────────────────────────────
 export const BRAKE_DISC_PRESETS = {
@@ -111,9 +84,29 @@ export const BRAKE_DISC_PRESETS = {
 const DRACO_PATH = '/draco/gltf/'
 const FERRARI_AO = '/models/ferrari_ao.png'
 
-// Preload lightweight flagship models only (others lazy-load via Suspense)
+// Preload lightweight flagship models & Ferrari aftermarket parts
 useGLTF.preload(CAR_MODEL_FILES['ferrari-458'], DRACO_PATH)
 useGLTF.preload(CAR_MODEL_FILES['bmw-320i-f30'], DRACO_PATH)
+useGLTF.preload(PART_MODEL_FILES['wheel-work-vsxx-19'])
+useGLTF.preload(PART_MODEL_FILES['wheel-bbs-lm-20'])
+useGLTF.preload(PART_MODEL_FILES['spoiler-bcl-wing'])
+useFBX.preload(PART_MODEL_FILES['spoiler-gt3-wing'])
+useGLTF.preload(PART_MODEL_FILES['brakes-brembo-gt'])
+useGLTF.preload(PART_MODEL_FILES['exhaust-akrapovic'])
+
+const FERRARI_WHEEL_GROUPS = ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr']
+const FERRARI_WHEEL_MOUNTS = [
+  { name: 'FL', pos: [-0.956, 0.358, -1.155], rotY: -Math.PI / 2 },
+  { name: 'FR', pos: [0.943,  0.360, -1.154], rotY: Math.PI / 2 },
+  { name: 'RL', pos: [-0.947, 0.358, 1.495],  rotY: -Math.PI / 2 },
+  { name: 'RR', pos: [0.950,  0.358, 1.496],  rotY: Math.PI / 2 },
+]
+const FERRARI_BRAKE_MOUNTS = [
+  { name: 'FL', pos: [-0.825, 0.358, -1.155], rotY: -Math.PI / 2, scale: 0.76 },
+  { name: 'FR', pos: [ 0.825, 0.360, -1.154], rotY:  Math.PI / 2, scale: 0.76 },
+  { name: 'RL', pos: [-0.820, 0.358,  1.495], rotY: -Math.PI / 2, scale: 0.72 },
+  { name: 'RR', pos: [ 0.820, 0.358,  1.496], rotY:  Math.PI / 2, scale: 0.72 },
+]
 
 const F30_WHEEL_ROOT_NAMES = ['ID2159', 'ID2330', 'ID2900', 'ID3174']
 const F30_WHEEL_MOUNTS = [
@@ -298,7 +291,7 @@ function createCarbonWeaveTexture() {
   const tex = new THREE.CanvasTexture(canvas)
   tex.wrapS = THREE.RepeatWrapping
   tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(14, 14)
+  tex.repeat.set(36, 36)
   tex.colorSpace = THREE.SRGBColorSpace
   return tex
 }
@@ -420,6 +413,202 @@ function createF30CarbonAeroGroup(material) {
   return group
 }
 
+function createGt3WingMountGroup(gt3WingFBX) {
+  if (!gt3WingFBX) return null
+  const gt3MountGroup = new THREE.Group()
+  gt3MountGroup.name = 'custom_spoiler_gt3_wing'
+
+  const wingClone = gt3WingFBX.clone(true)
+  const carbonBladeMaterial = new THREE.MeshPhysicalMaterial({
+    name: 'gt3_carbon_blade',
+    color: new THREE.Color('#18181c'),
+    metalness: 0.85,
+    roughness: 0.22,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 1.5,
+  })
+  const bracketMaterial = new THREE.MeshStandardMaterial({
+    name: 'gt3_swan_neck_brackets',
+    color: new THREE.Color('#151517'),
+    metalness: 0.88,
+    roughness: 0.28,
+    envMapIntensity: 1.2,
+  })
+
+  wingClone.traverse((child) => {
+    if (!child.isMesh) return
+    child.castShadow = true
+    child.receiveShadow = true
+    const meshName = (child.name || '').toLowerCase()
+    child.material = (meshName.includes('plane007') || meshName.includes('plane004') || meshName.includes('plane008'))
+      ? bracketMaterial
+      : carbonBladeMaterial
+  })
+
+  const scale = 0.0090
+  wingClone.scale.set(scale, scale, scale)
+  wingClone.rotation.y = Math.PI
+  wingClone.position.set(0, -88.192 * scale, 12.69 * scale)
+  gt3MountGroup.add(wingClone)
+  gt3MountGroup.position.set(0, 0.885, 1.82)
+  return gt3MountGroup
+}
+
+function createBbsLmWheelMountGroup(bbsLmGLB, mount, finishPreset, customColor = null, scaleFactor = 1) {
+  if (!bbsLmGLB?.scene) return null
+  const mountContainer = new THREE.Group()
+  mountContainer.name = `custom_bbs_lm_${mount.name}`
+  mountContainer.position.set(...mount.pos)
+  mountContainer.rotation.set(0, mount.rotY, 0)
+  mountContainer.scale.set(scaleFactor, scaleFactor, scaleFactor * (mount.zScale || 1))
+
+  const wheelClone = bbsLmGLB.scene.clone(true)
+  const bbsScale = 0.1387
+  wheelClone.scale.set(bbsScale, bbsScale, bbsScale)
+  wheelClone.rotation.set(Math.PI / 2, 0, 0)
+  wheelClone.position.set(0, 0, -0.0216)
+
+  wheelClone.traverse((c) => {
+    if (!c.isMesh) return
+    const n = (c.name || '').toLowerCase()
+    if (n.includes('cylinder') || c.material?.name === 'Material.003') {
+      c.visible = false
+      return
+    }
+    c.castShadow = true
+    c.receiveShadow = true
+    if (c.material?.name === 'Material.002') {
+      c.material = c.material.clone()
+      c.material.map = null
+      c.material.color.set(customColor || finishPreset.hex)
+      c.material.metalness = finishPreset.metalness ?? 0.85
+      c.material.roughness = finishPreset.roughness ?? 0.22
+      c.material.needsUpdate = true
+    }
+  })
+
+  mountContainer.add(wheelClone)
+  return mountContainer
+}
+
+function createTe37WheelMountGroup(mount, scaleFactor, finishPreset, customColor = null) {
+  const wheelHex = customColor || finishPreset.hex
+  const rimMat = new THREE.MeshStandardMaterial({
+    name: 'te37_forged_alloy',
+    color: new THREE.Color(wheelHex),
+    metalness: finishPreset.metalness ?? 0.85,
+    roughness: finishPreset.roughness ?? 0.28,
+    envMapIntensity: 1.3,
+    side: THREE.DoubleSide,
+  })
+  const darkRecessMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#14161a'),
+    metalness: 0.6,
+    roughness: 0.45,
+  })
+  const chromeMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#e2e8f0'),
+    metalness: 0.94,
+    roughness: 0.16,
+    envMapIntensity: 1.5,
+  })
+
+  const mountContainer = new THREE.Group()
+  mountContainer.name = `custom_te37_wheel_${mount.name}`
+  mountContainer.position.set(...mount.pos)
+  mountContainer.rotation.set(0, mount.rotY, 0)
+  mountContainer.scale.set(scaleFactor, scaleFactor, scaleFactor * (mount.zScale || 1))
+
+  const lipProfile = [
+    new THREE.Vector2(0.278, -0.215),
+    new THREE.Vector2(0.278, 0.011),
+    new THREE.Vector2(0.264, 0.012),
+    new THREE.Vector2(0.258, -0.005),
+    new THREE.Vector2(0.253, -0.022),
+    new THREE.Vector2(0.244, -0.036),
+    new THREE.Vector2(0.244, -0.206),
+    new THREE.Vector2(0.275, -0.215),
+    new THREE.Vector2(0.278, -0.215),
+  ]
+  const barrelGeo = new THREE.LatheGeometry(lipProfile, 48)
+  barrelGeo.rotateX(Math.PI / 2)
+  const barrelMesh = new THREE.Mesh(barrelGeo, rimMat)
+  barrelMesh.castShadow = true
+  barrelMesh.receiveShadow = true
+  mountContainer.add(barrelMesh)
+
+  const lipTrim = new THREE.Mesh(new THREE.TorusGeometry(0.261, 0.0024, 10, 48), chromeMat)
+  lipTrim.position.set(0, 0, 0.006)
+  mountContainer.add(lipTrim)
+
+  const spokeShape = new THREE.Shape()
+  spokeShape.moveTo(-0.027, 0.064)
+  spokeShape.lineTo(0.027, 0.064)
+  spokeShape.lineTo(0.024, 0.145)
+  spokeShape.lineTo(0.030, 0.257)
+  spokeShape.lineTo(-0.030, 0.257)
+  spokeShape.lineTo(-0.024, 0.145)
+  spokeShape.closePath()
+
+  const spokeGeo = new THREE.ExtrudeGeometry(spokeShape, {
+    depth: 0.014,
+    bevelEnabled: true,
+    bevelThickness: 0.003,
+    bevelSize: 0.003,
+    bevelSegments: 2,
+  })
+  for (let i = 0; i < 6; i++) {
+    const spokePivot = new THREE.Group()
+    spokePivot.rotation.z = (i * Math.PI) / 3
+    const spokeMesh = new THREE.Mesh(spokeGeo.clone(), rimMat)
+    spokeMesh.rotation.x = 0.175
+    spokeMesh.position.set(0, 0, -0.059)
+    spokeMesh.castShadow = true
+    spokeMesh.receiveShadow = true
+    spokePivot.add(spokeMesh)
+    mountContainer.add(spokePivot)
+  }
+  spokeGeo.dispose()
+
+  const hubGeo = new THREE.CylinderGeometry(0.088, 0.092, 0.024, 36)
+  hubGeo.rotateX(Math.PI / 2)
+  const hubMesh = new THREE.Mesh(hubGeo, rimMat)
+  hubMesh.position.set(0, 0, -0.055)
+  hubMesh.castShadow = true
+  hubMesh.receiveShadow = true
+  mountContainer.add(hubMesh)
+
+  const lugBowlGeo = new THREE.CylinderGeometry(0.068, 0.070, 0.006, 36)
+  lugBowlGeo.rotateX(Math.PI / 2)
+  const lugBowl = new THREE.Mesh(lugBowlGeo, darkRecessMat)
+  lugBowl.position.set(0, 0, -0.042)
+  mountContainer.add(lugBowl)
+
+  const capGeo = new THREE.CylinderGeometry(0.031, 0.033, 0.014, 28)
+  capGeo.rotateX(Math.PI / 2)
+  const capMesh = new THREE.Mesh(capGeo, darkRecessMat)
+  capMesh.position.set(0, 0, -0.040)
+  mountContainer.add(capMesh)
+
+  const capBezel = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.0022, 10, 28), chromeMat)
+  capBezel.position.set(0, 0, -0.033)
+  mountContainer.add(capBezel)
+
+  const lugGeo = new THREE.CylinderGeometry(0.0085, 0.0095, 0.016, 6)
+  lugGeo.rotateX(Math.PI / 2)
+  for (let k = 0; k < 5; k++) {
+    const a = (k * Math.PI * 2) / 5
+    const lug = new THREE.Mesh(lugGeo.clone(), chromeMat)
+    lug.position.set(Math.cos(a) * 0.054, Math.sin(a) * 0.054, -0.038)
+    lug.castShadow = true
+    mountContainer.add(lug)
+  }
+  lugGeo.dispose()
+
+  return mountContainer
+}
+
 function disposeThreeGroup(group) {
   if (!group) return
   group.traverse((child) => {
@@ -454,7 +643,8 @@ function configureAftermarketWheelClone(wheelClone, mount, scaleVal, finishPrese
   })
 }
 
-const FERRARI_RIM_NODES = new Set(['rim_fl', 'rim_fr', 'rim_rr', 'rim_rl', 'wheel', 'trim'])
+const FERRARI_RIM_NODES = new Set(['rim_fl', 'rim_fr', 'rim_rr', 'rim_rl', 'wheel'])
+const FERRARI_INTERIOR_NODES = new Set(['leather', 'steering_leather', 'trim', 'steering_trim'])
 const F30_PLATE_MATS = new Set(['material', 'material_0', 'material_6', 'material_8'])
 const F30_FRONT_LIGHT_MATS = new Set(['color_001', 'color_e01', 'color_c03'])
 const F30_REAR_LIGHT_MATS = new Set(['darkred', 'color_a01', 'color_a11', 'color_a06'])
@@ -592,10 +782,29 @@ function applyF30MeshMaterial(child, matName, sets, mats, aux, platesToRemove) {
 }
 
 function applyFerrariMeshMaterial(child, nodeName, mats) {
-  if (nodeName === 'body') child.material = mats.bodyMaterial
-  else if (nodeName === 'glass') child.material = mats.glassMaterial
-  else if (nodeName === 'leather' || nodeName === 'steering_leather') child.material = mats.interiorMaterial
-  else if (FERRARI_RIM_NODES.has(nodeName)) child.material = mats.detailsMaterial
+  const parentName = (child.parent?.name || '').toLowerCase()
+  if (nodeName === 'body') {
+    child.material = mats.bodyMaterial
+  } else if (nodeName === 'glass') {
+    child.material = mats.glassMaterial
+  } else if (FERRARI_INTERIOR_NODES.has(nodeName)) {
+    child.material = mats.interiorMaterial
+  } else if (FERRARI_RIM_NODES.has(nodeName)) {
+    child.material = mats.detailsMaterial
+  } else if (nodeName === 'brake' && parentName.startsWith('wheel_')) {
+    child.userData.ferrariWheelRotor = true
+    child.userData.origScale ??= child.scale.clone()
+    child.material = mats.rotorMaterial
+  } else if (nodeName === 'lights') {
+    child.material = child.material.clone()
+    child.userData.lightRole = 'front'
+  } else if (nodeName === 'leds') {
+    child.material = child.material.clone()
+    child.userData.lightRole = 'led'
+  } else if (nodeName === 'lights_red' || nodeName === 'brakes') {
+    child.material = child.material.clone()
+    child.userData.lightRole = 'rear'
+  }
 }
 
 function applyLamboMaterial(child, nodeName, matName, mats) {
@@ -672,40 +881,82 @@ function stripRemovedLicensePlates(platesToRemove) {
 }
 
 function orientNormalizeAndGroundScene(clonedScene, flags) {
-  if (flags.isFerrari) {
-    clonedScene.rotation.y = Math.PI
-  } else if (flags.isBmwF30) {
-    clonedScene.rotation.x = -Math.PI / 2
-  } else {
-    const rawSize = new THREE.Box3().setFromObject(clonedScene).getSize(new THREE.Vector3())
-    if (rawSize.x > rawSize.z * 1.2) {
-      clonedScene.rotation.y = Math.PI / 2
-    }
-  }
+  const customGroup = clonedScene.getObjectByName('VirtualTune_Custom_Parts')
+  if (customGroup) clonedScene.remove(customGroup)
 
-  const orientedSize = new THREE.Box3().setFromObject(clonedScene).getSize(new THREE.Vector3())
-  const scale = 4.4 / Math.max(orientedSize.x, orientedSize.z, 0.01)
-  clonedScene.scale.set(scale, scale, scale)
+  if (!clonedScene.userData.isNormalized) {
+    clonedScene.position.set(0, 0, 0)
+    clonedScene.scale.set(1, 1, 1)
+    clonedScene.rotation.set(0, 0, 0)
 
-  const finalBox = new THREE.Box3().setFromObject(clonedScene)
-  const center = finalBox.getCenter(new THREE.Vector3())
-  let groundMinY = finalBox.min.y
-  if (flags.isNissan) {
-    const tireBox = new THREE.Box3()
-    let foundTire = false
-    clonedScene.traverse((child) => {
-      if (child.isMesh && /^GTR[._]?(122|042)$/i.test(child.name || '')) {
-        tireBox.expandByObject(child)
-        foundTire = true
+    if (flags.isFerrari) {
+      clonedScene.rotation.y = Math.PI
+    } else if (flags.isBmwF30) {
+      clonedScene.rotation.x = -Math.PI / 2
+    } else {
+      const rawSize = new THREE.Box3().setFromObject(clonedScene).getSize(new THREE.Vector3())
+      if (rawSize.x > rawSize.z * 1.2) {
+        clonedScene.rotation.y = Math.PI / 2
       }
-    })
-    if (foundTire && Number.isFinite(tireBox.min.y)) {
-      groundMinY = tireBox.min.y
+    }
+
+    const orientedSize = new THREE.Box3().setFromObject(clonedScene).getSize(new THREE.Vector3())
+    const scale = 4.4 / Math.max(orientedSize.x, orientedSize.z, 0.01)
+    clonedScene.scale.set(scale, scale, scale)
+    clonedScene.updateMatrixWorld(true)
+
+    const finalBox = new THREE.Box3().setFromObject(clonedScene)
+    const center = finalBox.getCenter(new THREE.Vector3())
+    let groundMinY = finalBox.min.y
+    if (flags.isFerrari) {
+      const tireBox = new THREE.Box3()
+      let foundTire = false
+      clonedScene.traverse((child) => {
+        if (child.isMesh && (child.name || '').toLowerCase() === 'tire') {
+          tireBox.expandByObject(child)
+          foundTire = true
+        }
+      })
+      if (foundTire && Number.isFinite(tireBox.min.y)) groundMinY = tireBox.min.y
+    } else if (flags.isMcLaren) {
+      const tireBox = new THREE.Box3()
+      let foundTire = false
+      clonedScene.traverse((child) => {
+        if (child.isMesh && (/tyre|tire/i.test(child.name || '') || (child.material?.name || '').toLowerCase() === 'tyre')) {
+          tireBox.expandByObject(child)
+          foundTire = true
+        }
+      })
+      if (foundTire && Number.isFinite(tireBox.min.y)) groundMinY = tireBox.min.y
+    } else if (flags.isNissan) {
+      const tireBox = new THREE.Box3()
+      let foundTire = false
+      clonedScene.traverse((child) => {
+        if (child.isMesh && /^GTR[._]?(122|042)$/i.test(child.name || '')) {
+          tireBox.expandByObject(child)
+          foundTire = true
+        }
+      })
+      if (foundTire && Number.isFinite(tireBox.min.y)) groundMinY = tireBox.min.y
+    }
+
+    clonedScene.position.set(-center.x, -groundMinY, -center.z)
+    clonedScene.userData.baseY = clonedScene.position.y
+    clonedScene.userData.modelScale = scale
+    clonedScene.userData.isNormalized = true
+
+    if (flags.isFerrari) {
+      FERRARI_WHEEL_GROUPS.forEach((wName) => {
+        const wNode = clonedScene.getObjectByName(wName)
+        if (wNode && !wNode.userData.origPos) {
+          wNode.userData.origPos = wNode.position.clone()
+        }
+      })
     }
   }
 
-  clonedScene.position.set(-center.x, -groundMinY, -center.z)
-  return clonedScene.position.y
+  if (customGroup) clonedScene.add(customGroup)
+  return clonedScene.userData.baseY ?? clonedScene.position.y
 }
 
 function applyF30StanceAndRotors(clonedScene, rideHeightMm, wheelOffsetMm, brakeDiscStyle) {
@@ -760,11 +1011,102 @@ function applyF30StanceAndRotors(clonedScene, rideHeightMm, wheelOffsetMm, brake
 
 const FERRARI_PART_GROUP_SKIP = new Set(['tire', 'tyre', 'brake', 'caliper', 'disc'])
 
+function applyFerrariStanceAndRotors(clonedScene, rideHeightMm, wheelOffsetMm, brakeDiscStyle) {
+  const modelScale = clonedScene.userData?.modelScale || 1
+  const dropLocal = Math.max(0, Math.min(0.045, Math.abs(rideHeightMm) * 0.001)) / modelScale
+  const spacerLocal = Math.max(0, Math.min(0.03, (wheelOffsetMm || 0) * 0.0012)) / modelScale
+
+  FERRARI_WHEEL_GROUPS.forEach((wName) => {
+    const wNode = clonedScene.getObjectByName(wName)
+    if (!wNode?.userData?.origPos) return
+    wNode.position.copy(wNode.userData.origPos)
+    wNode.position.y += dropLocal
+    const sideSign = wName.endsWith('l') ? -1 : 1
+    wNode.position.x += sideSign * spacerLocal
+  })
+
+  const discPreset = BRAKE_DISC_PRESETS[brakeDiscStyle] || BRAKE_DISC_PRESETS['OEM']
+  const s = discPreset.scaleBoost || 1
+  clonedScene.traverse((child) => {
+    if (child.userData?.ferrariWheelRotor) {
+      const base = child.userData.origScale
+      if (base) child.scale.set(base.x, base.y * s, base.z * s)
+      else child.scale.set(1, s, s)
+    }
+  })
+}
+
+const FERRARI_EXHAUST_TIP_NODES = new Set(['metal', 'chrome'])
+
+function hideFerrariOemExhaustTips(clonedScene, isAkrapovicExhaust) {
+  clonedScene.updateMatrixWorld(true)
+  const invSceneWorld = new THREE.Matrix4().copy(clonedScene.matrixWorld).invert()
+  const toSceneLocal = new THREE.Matrix4()
+  const v0 = new THREE.Vector3()
+  const v1 = new THREE.Vector3()
+  const v2 = new THREE.Vector3()
+
+  clonedScene.traverse((child) => {
+    if (!child.isMesh || !FERRARI_EXHAUST_TIP_NODES.has((child.name || '').toLowerCase())) return
+    const geo = child.geometry
+    const pos = geo?.attributes?.position
+    if (!pos) return
+
+    if (!child.userData.origIndexSaved) {
+      const existingIdx = geo.getIndex()
+      child.userData.origIndex = existingIdx ? Array.from(existingIdx.array) : null
+      child.userData.origIndexSaved = true
+    }
+
+    if (!isAkrapovicExhaust) {
+      geo.setIndex(child.userData.origIndex || null)
+      return
+    }
+
+    toSceneLocal.multiplyMatrices(invSceneWorld, child.matrixWorld)
+    const origIdx = child.userData.origIndex
+    const triCount = origIdx ? Math.floor(origIdx.length / 3) : Math.floor(pos.count / 3)
+    const kept = []
+    let removedAny = false
+
+    for (let t = 0; t < triCount; t++) {
+      const i0 = origIdx ? origIdx[t * 3] : t * 3
+      const i1 = origIdx ? origIdx[t * 3 + 1] : t * 3 + 1
+      const i2 = origIdx ? origIdx[t * 3 + 2] : t * 3 + 2
+
+      v0.fromBufferAttribute(pos, i0).applyMatrix4(toSceneLocal)
+      v1.fromBufferAttribute(pos, i1).applyMatrix4(toSceneLocal)
+      v2.fromBufferAttribute(pos, i2).applyMatrix4(toSceneLocal)
+
+      const cx = (v0.x + v1.x + v2.x) / 3
+      const cy = (v0.y + v1.y + v2.y) / 3
+      const cz = (v0.z + v1.z + v2.z) / 3
+
+      if (Math.abs(cx) < 0.21 && cy > 0.35 && cy < 0.52 && cz > 2.06) {
+        removedAny = true
+        continue
+      }
+      kept.push(i0, i1, i2)
+    }
+
+    if (removedAny) {
+      geo.setIndex(kept)
+    }
+  })
+}
+
 function mountFerrariCustomParts(clonedScene, opts) {
+  const modelScale = clonedScene.userData?.modelScale || 1
+  const dropLocal = Math.max(0, Math.min(0.045, Math.abs(opts.rideHeightMm || 0) * 0.001)) / modelScale
+  const spacerLocal = Math.max(0, Math.min(0.03, (opts.wheelOffsetMm || 0) * 0.0012)) / modelScale
+
+  hideFerrariOemExhaustTips(clonedScene, opts.isAkrapovicExhaust)
+
   const customGroup = new THREE.Group()
   customGroup.name = 'VirtualTune_Custom_Parts'
   clonedScene.add(customGroup)
 
+  // Toggle OEM rim spokes visibility when swapping wheels
   clonedScene.traverse((child) => {
     const name = (child.name || '').toLowerCase()
     if (name.startsWith('rim_') || name === 'wheel' || name === 'centre' || name === 'nuts') {
@@ -772,47 +1114,133 @@ function mountFerrariCustomParts(clonedScene, opts) {
     }
   })
 
-  ;['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'].forEach((groupName) => {
+  FERRARI_WHEEL_GROUPS.forEach((groupName) => {
     const groupObj = clonedScene.getObjectByName(groupName)
     if (!groupObj) return
     groupObj.traverse((child) => {
       if (child === groupObj) return
       const name = (child.name || '').toLowerCase()
-      const keepVisible = [...FERRARI_PART_GROUP_SKIP].some(kw => name.includes(kw))
-      if (!keepVisible) child.visible = !opts.isAftermarketWheel
+      const isTire = name.includes('tire') || name.includes('tyre')
+      const isBrake = name.includes('brake') || name.includes('caliper') || name.includes('disc')
+      if (isBrake) {
+        child.visible = !opts.isBremboBrakes
+      } else if (!isTire) {
+        child.visible = !opts.isAftermarketWheel
+      }
     })
   })
 
-  if (opts.isAftermarketWheel && opts.workVsxxGLB?.scene) {
-    const ferrariMounts = [
-      { name: 'FL', pos: [-0.956, 0.358, -1.155], rotY: -Math.PI / 2 },
-      { name: 'FR', pos: [0.943,  0.360, -1.154], rotY: Math.PI / 2 },
-      { name: 'RL', pos: [-0.947, 0.358, 1.495],  rotY: -Math.PI / 2 },
-      { name: 'RR', pos: [0.950,  0.358, 1.496],  rotY: Math.PI / 2 },
-    ]
-    ferrariMounts.forEach((mount) => {
-      const wheelClone = opts.workVsxxGLB.scene.clone(true)
-      configureAftermarketWheelClone(wheelClone, mount, 1.15, opts.finishPreset, opts.isBbsStyle, opts.detailsColor)
-      customGroup.add(wheelClone)
+  // ── A. Wheels: WORK VS-XX 19", BBS LM / FI-R & Volk Racing TE37 Ultra ───
+  if (opts.isAftermarketWheel) {
+    FERRARI_WHEEL_MOUNTS.forEach((mount) => {
+      const adjustedMount = {
+        ...mount,
+        pos: [
+          mount.pos[0] + Math.sign(mount.pos[0]) * spacerLocal,
+          mount.pos[1] + dropLocal,
+          mount.pos[2],
+        ],
+      }
+      if (opts.isTe37) {
+        const te37Group = createTe37WheelMountGroup(adjustedMount, 1.0, opts.finishPreset, opts.detailsColor)
+        if (te37Group) customGroup.add(te37Group)
+      } else if (opts.isBbsLm && opts.bbsLmGLB?.scene) {
+        const bbsGroup = createBbsLmWheelMountGroup(opts.bbsLmGLB, adjustedMount, opts.finishPreset, opts.detailsColor, 1.0)
+        if (bbsGroup) customGroup.add(bbsGroup)
+      } else if (opts.workVsxxGLB?.scene) {
+        const wheelClone = opts.workVsxxGLB.scene.clone(true)
+        configureAftermarketWheelClone(wheelClone, adjustedMount, 1.15, opts.finishPreset, opts.isBbsStyle, opts.detailsColor)
+        customGroup.add(wheelClone)
+      }
     })
   }
 
+  // ── B. Rear Spoilers: BCL Carbon GT Wing & GT3 Swan-Neck Carbon Wing ───
   if (opts.isBCLWing) {
     const wingMount = createBclWingMountGroup(opts.bclWingGLB, {
       name: 'custom_spoiler_bcl_wing',
       scale: 0.22,
       position: [0, 0.915, 1.25],
       rotY: Math.PI,
+      carbonMaterial: opts.carbonMaterial,
     })
     if (wingMount) customGroup.add(wingMount)
+  } else if (opts.isGT3Wing && opts.gt3WingFBX) {
+    const gt3WingMount = createGt3WingMountGroup(opts.gt3WingFBX)
+    if (gt3WingMount) customGroup.add(gt3WingMount)
   }
 
+  // ── C. Exterior Body & Aero Package (plastic_gray splitter/skirts/diffuser) ──
   clonedScene.traverse((child) => {
-    if (child.isMesh && (child.name === 'carbon fibre' || child.name === 'carbon_fibre_trim')) {
+    if (!child.isMesh) return
+    const nodeName = (child.name || '').toLowerCase()
+    const matName = (child.material?.name || '').toLowerCase()
+    const isInteriorNode =
+      /interior|seat|cockpit|cabin|leather|salon|steering|carbon_fibre_trim|carbon fibre/i.test(nodeName) ||
+      /interior|seat|cockpit|cabin|leather|salon|steering/i.test(matName)
+    if (isInteriorNode) return
+
+    const isAeroComponent =
+      nodeName === 'plastic_gray' ||
+      matName === 'plastic_gray' ||
+      /splitter|diffuser|skirt|canard|front_lip|chin_spoiler|aero_fin/i.test(nodeName) ||
+      /splitter|diffuser|skirt|canard|aero/i.test(matName)
+
+    if (isAeroComponent) {
       child.userData.origMaterial ??= child.material
       child.material = opts.isCarbonAero ? opts.carbonMaterial : child.userData.origMaterial
     }
   })
+
+  // ── D. Brakes: Brembo 6-Piston BBK (or OEM compact caliper tinting) ────
+  if (opts.bremboGLB?.scene) {
+    const discPreset = BRAKE_DISC_PRESETS[opts.brakeDiscStyle] || BRAKE_DISC_PRESETS['OEM']
+    const rotorBoost = discPreset.scaleBoost || 1
+    FERRARI_BRAKE_MOUNTS.forEach((mount) => {
+      const brakeClone = opts.bremboGLB.scene.clone(true)
+      brakeClone.name = `custom_brembo_${mount.name}`
+      const effectiveScale = opts.isBremboBrakes ? mount.scale : mount.scale * 0.86
+      brakeClone.position.set(
+        mount.pos[0] + Math.sign(mount.pos[0]) * spacerLocal * 0.25,
+        mount.pos[1] + dropLocal,
+        mount.pos[2]
+      )
+      brakeClone.rotation.set(0, mount.rotY, 0)
+      brakeClone.scale.set(effectiveScale, effectiveScale, effectiveScale)
+      brakeClone.traverse((c) => {
+        if (!c.isMesh) return
+        const cName = (c.name || '').toLowerCase()
+        if (cName.includes('rotor')) {
+          if (!opts.isBremboBrakes) {
+            c.visible = false
+            return
+          }
+          c.material = opts.rotorMaterial
+          c.scale.set(rotorBoost, rotorBoost, 1)
+        } else {
+          c.material = opts.caliperMaterial
+        }
+        c.castShadow = true
+        c.receiveShadow = true
+      })
+      customGroup.add(brakeClone)
+    })
+  }
+
+  // ── E. Exhaust: Akrapovič Evolution Line Titanium Exhaust Tips ─────────
+  if (opts.isAkrapovicExhaust && opts.exhaustGLB?.scene) {
+    const exhaustClone = opts.exhaustGLB.scene.clone(true)
+    exhaustClone.name = 'custom_akrapovic_exhaust'
+    exhaustClone.position.set(0, 0.428, 2.215)
+    exhaustClone.rotation.set(0, 0, 0)
+    exhaustClone.scale.set(1.0, 1.0, 1.0)
+    exhaustClone.traverse((c) => {
+      if (!c.isMesh) return
+      c.castShadow = true
+      c.receiveShadow = true
+    })
+    customGroup.add(exhaustClone)
+  }
 }
 
 function mountF30CustomParts(clonedScene, worldGroup, opts) {
@@ -829,15 +1257,23 @@ function mountF30CustomParts(clonedScene, worldGroup, opts) {
     }
   })
 
-  if (opts.isAftermarketWheel && opts.workVsxxGLB?.scene) {
+  if (opts.isAftermarketWheel) {
     F30_WHEEL_MOUNTS.forEach((mount) => {
-      const wheelClone = opts.workVsxxGLB.scene.clone(true)
       const adjustedMount = {
         ...mount,
         pos: [mount.pos[0] + Math.sign(mount.pos[0]) * spacerMeters, mount.pos[1], mount.pos[2]],
       }
-      configureAftermarketWheelClone(wheelClone, adjustedMount, 0.96, opts.finishPreset, opts.isBbsStyle)
-      worldGroup.add(wheelClone)
+      if (opts.isTe37) {
+        const te37Group = createTe37WheelMountGroup(adjustedMount, 0.835, opts.finishPreset, opts.detailsColor)
+        if (te37Group) worldGroup.add(te37Group)
+      } else if (opts.isBbsLm && opts.bbsLmGLB?.scene) {
+        const bbsGroup = createBbsLmWheelMountGroup(opts.bbsLmGLB, adjustedMount, opts.finishPreset, opts.detailsColor, 0.835)
+        if (bbsGroup) worldGroup.add(bbsGroup)
+      } else if (opts.workVsxxGLB?.scene) {
+        const wheelClone = opts.workVsxxGLB.scene.clone(true)
+        configureAftermarketWheelClone(wheelClone, adjustedMount, 0.96, opts.finishPreset, opts.isBbsStyle, opts.detailsColor)
+        worldGroup.add(wheelClone)
+      }
     })
   }
 
@@ -899,10 +1335,6 @@ function LICENSE_MAT_OR_NODE(matName, nodeName) {
 }
 
 function setupClonedVehicleScene(clonedScene, modelPath, modelId, mats) {
-  clonedScene.position.set(0, 0, 0)
-  clonedScene.scale.set(1, 1, 1)
-  clonedScene.rotation.set(0, 0, 0)
-
   const flags = resolveModelBrandFlags(modelPath, modelId)
   const platesToRemove = []
   const f30Aux = flags.isBmwF30 ? createF30AuxiliaryMaterials() : null
@@ -934,17 +1366,22 @@ function setupClonedVehicleScene(clonedScene, modelPath, modelId, mats) {
   return baseY
 }
 
-function applyF30LightsEmissive(clonedScene, lightsOn) {
+function applyVehicleLightsEmissive(clonedScene, lightsOn) {
   clonedScene.traverse((child) => {
     if (!child.isMesh || !child.material || !child.userData.lightRole) return
     if (child.userData.lightRole === 'front') {
       child.material.emissive.set('#e0f2fe')
-      child.material.emissiveIntensity = lightsOn ? 2.4 : 0.0
+      child.material.emissiveIntensity = lightsOn ? 2.5 : 0.0
+      child.material.needsUpdate = true
+    } else if (child.userData.lightRole === 'led') {
+      child.material.emissive.set('#fef08a')
+      child.material.emissiveIntensity = lightsOn ? 2.1 : 0.0
       child.material.needsUpdate = true
     } else if (child.userData.lightRole === 'rear') {
-      child.material.color.set(lightsOn ? '#991b1b' : '#5c1111')
-      child.material.emissive.set('#dc0000')
-      child.material.emissiveIntensity = lightsOn ? 1.25 : 0.0
+      if (child.userData.ferrariWheelRotor) return
+      child.material.color.set(lightsOn ? '#dc2626' : '#6b1414')
+      child.material.emissive.set('#ef4444')
+      child.material.emissiveIntensity = lightsOn ? 1.6 : 0.0
       child.material.needsUpdate = true
     }
   })
@@ -967,36 +1404,70 @@ function clearPreviousCustomParts(clonedScene, worldGroup) {
 function isCustomWheelSelected(selectedWheel, selectedWheelStr) {
   if (!selectedWheel) return false
   if (AFTERMARKET_WHEEL_SKUS.has(selectedWheelStr)) return true
-  if ((selectedWheel?.assetUrl || '').includes('work-vs-xx')) return true
+  if ((selectedWheel?.assetUrl || '').includes('work-vs-xx') || (selectedWheel?.assetUrl || '').includes('bbs-lm')) return true
   return typeof selectedWheel === 'string' && /work|vsxx|vs-xx|bbs|te37|rays/i.test(selectedWheel)
 }
 
 function updateVehicleAftermarketParts({
   clonedScene, worldGroup, modelPath, modelId, selectedWheel, wheelFinish,
-  selectedBodykit, selectedSpoiler, workVsxxGLB, bclWingGLB, carbonMaterial,
-  bodyMaterial, detailsColor, rideHeightMm, wheelOffsetMm,
+  selectedBodykit, selectedSpoiler, selectedParts, workVsxxGLB, bbsLmGLB, bclWingGLB,
+  gt3WingFBX, bremboGLB, exhaustGLB, carbonMaterial, bodyMaterial, caliperMaterial,
+  rotorMaterial, brakeDiscStyle, detailsColor, rideHeightMm, wheelOffsetMm,
 }) {
   const isFerrariCar = (modelPath || '').includes('ferrari')
   const isBmwF30 = (modelPath || '').includes('bmw_f30') || modelId === 'bmw-320i-f30'
   clearPreviousCustomParts(clonedScene, worldGroup)
   if (!isFerrariCar && !isBmwF30) return
 
-  const finishPreset = WHEEL_FINISH_PRESETS[wheelFinish] || WHEEL_FINISH_PRESETS['GLOSS_BLACK']
+  const finishPreset = resolveWheelFinishPreset(wheelFinish, detailsColor)
   const selectedWheelStr = typeof selectedWheel === 'string' ? selectedWheel : selectedWheel?.sku || ''
+  const selectedWheelLower = selectedWheelStr.toLowerCase()
+  const isTe37 = Boolean(selectedWheel && /te37|rays/i.test(selectedWheelStr))
+  const isBbsLm = Boolean(
+    selectedWheel &&
+    !isTe37 &&
+    (selectedWheelStr === 'BBS-FIR-992-TITAN' || selectedWheelStr === 'BBS-CHR-F30-5X120' || selectedWheelStr === 'wheel-bbs-lm-20' || selectedWheelLower.includes('bbs') || selectedWheelLower.includes('fir'))
+  )
   const selectedSpoilerStr = typeof selectedSpoiler === 'string' ? selectedSpoiler : selectedSpoiler?.sku || ''
+  const selectedSpoilerLower = selectedSpoilerStr.toLowerCase()
   const isDucktailSpoiler = Boolean(selectedSpoiler && /ducktail|mp-ducktail/i.test(selectedSpoilerStr))
+  const isGT3Wing = Boolean(
+    selectedSpoiler &&
+    (selectedSpoilerStr === 'VOR-CF-AERO-992' || selectedSpoilerStr === 'gt3-carbon-aero-wing' ||
+      /gt3|vorsteiner|vor-cf-aero/i.test(selectedSpoilerLower))
+  )
+
+  const partsList = Array.isArray(selectedParts) ? selectedParts : []
+  const isBremboBrakes = partsList.some(p =>
+    p?.sku === 'BRM-1N1.9042A2' || /brembo/i.test(p?.name || p?.partName || '') || /brake/i.test(p?.category || '')
+  )
+  const isAkrapovicExhaust = partsList.some(p =>
+    p?.sku === 'AKR-EVO-TITAN-992' || /akrapov/i.test(p?.name || p?.partName || '') || /exhaust/i.test(p?.category || '')
+  )
 
   const partOpts = {
     isAftermarketWheel: isCustomWheelSelected(selectedWheel, selectedWheelStr),
+    isTe37,
+    isBbsLm,
     isBbsStyle: Boolean(selectedWheel && /bbs/i.test(selectedWheelStr)),
     finishPreset,
     isCarbonAero: Boolean(selectedBodykit),
     isDucktailSpoiler,
-    isBCLWing: Boolean(selectedSpoiler) && !isDucktailSpoiler,
+    isGT3Wing,
+    isBCLWing: Boolean(selectedSpoiler) && !isDucktailSpoiler && !isGT3Wing,
+    isBremboBrakes,
+    isAkrapovicExhaust,
     workVsxxGLB,
+    bbsLmGLB,
     bclWingGLB,
+    gt3WingFBX,
+    bremboGLB,
+    exhaustGLB,
     carbonMaterial,
     bodyMaterial,
+    caliperMaterial,
+    rotorMaterial,
+    brakeDiscStyle,
     detailsColor,
     rideHeightMm,
     wheelOffsetMm,
@@ -1021,15 +1492,20 @@ export function VehicleModel3D({
   wheelOffsetMm = 0,
   lightsOn = false,
   selectedWheel = null,
-  wheelFinish = 'GLOSS_BLACK',
+  wheelFinish = 'ARGENTO_SILVER',
   selectedBodykit = null,
   selectedSpoiler = null,
+  selectedParts = [],
   autoRotate = false,
   autoRotateSpeed = 0.4,
 }) {
   const { scene } = useGLTF(modelPath || CAR_MODEL_FILES['ferrari-458'], DRACO_PATH)
   const workVsxxGLB = useGLTF(PART_MODEL_FILES['wheel-work-vsxx-19'])
+  const bbsLmGLB    = useGLTF(PART_MODEL_FILES['wheel-bbs-lm-20'])
   const bclWingGLB  = useGLTF(PART_MODEL_FILES['spoiler-bcl-wing'])
+  const gt3WingFBX  = useFBX(PART_MODEL_FILES['spoiler-gt3-wing'])
+  const bremboGLB   = useGLTF(PART_MODEL_FILES['brakes-brembo-gt'])
+  const exhaustGLB  = useGLTF(PART_MODEL_FILES['exhaust-akrapovic'])
   const groupRef = useRef()
   const worldCustomRef = useRef()
   const basePositionYRef = useRef(0)
@@ -1054,9 +1530,9 @@ export function VehicleModel3D({
   const detailsMaterial = useMemo(() => new THREE.MeshStandardMaterial({
     name: 'custom_rim_details',
     color: new THREE.Color(detailsColor || '#CCCCCC'),
-    metalness: 0.88,
-    roughness: 0.25,
-    envMapIntensity: 1.5,
+    metalness: 0.72,
+    roughness: 0.28,
+    envMapIntensity: 1.15,
     side: THREE.DoubleSide,
   }), [])
 
@@ -1108,15 +1584,15 @@ export function VehicleModel3D({
   const carbonTexture = useMemo(() => createCarbonWeaveTexture(), [])
   const carbonMaterial = useMemo(() => new THREE.MeshPhysicalMaterial({
     name: 'custom_carbon_fiber',
-    color: new THREE.Color('#18191f'),
+    color: new THREE.Color('#111216'),
     map: carbonTexture || null,
     bumpMap: carbonTexture || null,
     bumpScale: 0.004,
-    metalness: 0.20,
-    roughness: 0.36,
-    clearcoat: 0.65,
-    clearcoatRoughness: 0.16,
-    envMapIntensity: 0.85,
+    metalness: 0.35,
+    roughness: 0.22,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 1.2,
     side: THREE.DoubleSide,
   }), [carbonTexture])
 
@@ -1135,11 +1611,12 @@ export function VehicleModel3D({
   }, [bodyColor, bodyFinish, bodyMaterial])
 
   useEffect(() => {
-    if (detailsColor) {
-      detailsMaterial.color.set(detailsColor)
-      detailsMaterial.needsUpdate = true
-    }
-  }, [detailsColor, detailsMaterial])
+    const finishPreset = resolveWheelFinishPreset(wheelFinish, detailsColor)
+    detailsMaterial.color.set(detailsColor || finishPreset.hex)
+    detailsMaterial.metalness = finishPreset.metalness ?? 0.72
+    detailsMaterial.roughness = finishPreset.roughness ?? 0.28
+    detailsMaterial.needsUpdate = true
+  }, [detailsColor, wheelFinish, detailsMaterial])
 
   useEffect(() => {
     glassMaterial.color.set(glassColor || '#141c24')
@@ -1173,20 +1650,23 @@ export function VehicleModel3D({
     basePositionYRef.current = setupClonedVehicleScene(clonedScene, modelPath, modelId, mats)
   }, [clonedScene, modelPath, modelId, bodyMaterial, detailsMaterial, glassMaterial, interiorMaterial, caliperMaterial, rotorMaterial])
 
-  // ── Headlights / Taillights Emissive Toggle (F30) ────────────────────────────
+  // ── Headlights / Taillights Emissive Toggle (Ferrari 458 & BMW F30) ────────
   useEffect(() => {
     if (!clonedScene) return
-    applyF30LightsEmissive(clonedScene, lightsOn)
+    applyVehicleLightsEmissive(clonedScene, lightsOn)
   }, [clonedScene, lightsOn])
 
-  // ── Stance (Ride Height Drop & Wheel Spacer Offset) + Brake Disc Scale (F30) ─
+  // ── Stance (Ride Height Drop & Wheel Spacer Offset) + Brake Disc Scale ─────
   useEffect(() => {
     if (!clonedScene) return
+    const isFerrariCar = modelPath.includes('ferrari')
     const isBmwF30 = modelPath.includes('bmw_f30') || modelId === 'bmw-320i-f30'
     const dropMeters = Math.max(0, Math.min(0.045, Math.abs(rideHeightMm) * 0.001))
     clonedScene.position.y = basePositionYRef.current - dropMeters
 
-    if (isBmwF30) {
+    if (isFerrariCar) {
+      applyFerrariStanceAndRotors(clonedScene, rideHeightMm, wheelOffsetMm, brakeDiscStyle)
+    } else if (isBmwF30) {
       applyF30StanceAndRotors(clonedScene, rideHeightMm, wheelOffsetMm, brakeDiscStyle)
     }
   }, [clonedScene, modelPath, modelId, rideHeightMm, wheelOffsetMm, brakeDiscStyle])
@@ -1194,23 +1674,33 @@ export function VehicleModel3D({
   // ── Physical Aftermarket Parts Swapping Engine (Ferrari 458 & BMW 320i F30) ──
   useEffect(() => {
     if (!clonedScene) return
+    const worldGroup = worldCustomRef.current
     updateVehicleAftermarketParts({
       clonedScene,
-      worldGroup: worldCustomRef.current,
+      worldGroup,
       modelPath,
       modelId,
       selectedWheel,
       wheelFinish,
       selectedBodykit,
       selectedSpoiler,
+      selectedParts,
       workVsxxGLB,
+      bbsLmGLB,
       bclWingGLB,
+      gt3WingFBX,
+      bremboGLB,
+      exhaustGLB,
       carbonMaterial,
       bodyMaterial,
+      caliperMaterial,
+      rotorMaterial,
+      brakeDiscStyle,
       detailsColor,
       rideHeightMm,
       wheelOffsetMm,
     })
+    return () => clearPreviousCustomParts(clonedScene, worldGroup)
   }, [
     clonedScene,
     modelPath,
@@ -1219,12 +1709,20 @@ export function VehicleModel3D({
     wheelFinish,
     selectedBodykit,
     selectedSpoiler,
+    selectedParts,
+    brakeDiscStyle,
     rideHeightMm,
     wheelOffsetMm,
     workVsxxGLB,
+    bbsLmGLB,
     bclWingGLB,
+    gt3WingFBX,
+    bremboGLB,
+    exhaustGLB,
     carbonMaterial,
     bodyMaterial,
+    caliperMaterial,
+    rotorMaterial,
     detailsColor,
   ])
 
@@ -1284,47 +1782,64 @@ export function StudioEnvironment({ theme = 'DARK_SHOWROOM' }) {
   return (
     <Environment key={theme} resolution={256} frames={1}>
       <group rotation={[-Math.PI / 3, 0, 1]}>
-        {/* Overhead Softbox Strip */}
+        {/* Overhead Softbox Strip (strong overhead paint reflection even in Dark Studios) */}
         <Lightformer
           form="rect"
-          intensity={isLight ? 3.2 : 2.6}
+          intensity={isLight ? 3.4 : 4.6}
           color="#ffffff"
-          scale={[10, 4, 1]}
+          scale={[11, 4.5, 1]}
           position={[0, 6, 0]}
           rotation={[Math.PI / 2, 0, 0]}
+        />
+        {/* Front & Rear Overhead Gantry Softboxes to sculpt hood & rear decklid */}
+        <Lightformer
+          form="rect"
+          intensity={isLight ? 2.2 : 3.2}
+          color="#f8fafc"
+          scale={[8, 2.4, 1]}
+          position={[0, 5.5, 4.2]}
+          target={[0, 0.4, 0]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={isLight ? 2.0 : 3.0}
+          color="#f8fafc"
+          scale={[8, 2.4, 1]}
+          position={[0, 5.5, -4.2]}
+          target={[0, 0.4, 0]}
         />
         {/* Side Horizon Key Softbox */}
         <Lightformer
           form="rect"
-          intensity={isLight ? 2.8 : 2.0}
+          intensity={isLight ? 2.8 : 3.5}
           color={isWarm ? '#fed7aa' : '#e0f2fe'}
-          scale={[14, 2.8, 1]}
-          position={[8, 1.8, 2]}
-          target={[0, 0, 0]}
+          scale={[16, 3.6, 1]}
+          position={[8, 1.9, 2]}
+          target={[0, 0.35, 0]}
         />
         {/* Opposite Fill Rim */}
         <Lightformer
           form="rect"
-          intensity={isLight ? 2.6 : 1.7}
-          color={isWarm ? '#f9a8d4' : '#bfdbfe'}
-          scale={[14, 2.8, 1]}
-          position={[-8, 1.8, -2]}
-          target={[0, 0, 0]}
+          intensity={isLight ? 2.6 : 3.2}
+          color={isWarm ? '#fde68a' : '#dbeafe'}
+          scale={[16, 3.6, 1]}
+          position={[-8, 1.9, -2]}
+          target={[0, 0.35, 0]}
         />
-        {/* Overhead Rim Ring */}
+        {/* Overhead Rim Ring (separates dark car silhouettes from dark wall) */}
         <Lightformer
           form="ring"
-          intensity={isLight ? 1.8 : 1.4}
+          intensity={isLight ? 1.8 : 2.8}
           color={isWarm ? '#fde68a' : '#ffffff'}
-          scale={10}
+          scale={11}
           position={[0, 7, 0]}
           rotation={[Math.PI / 2, 0, 0]}
         />
-        {/* Ground bounce */}
+        {/* Ground bounce (keeps lower aero splitters, tires & rims well lit) */}
         <Lightformer
           form="rect"
-          intensity={isLight ? 0.68 : 0.35}
-          color={isLight ? '#cbd5e1' : '#111827'}
+          intensity={isLight ? 0.72 : 1.05}
+          color={isLight ? '#cbd5e1' : '#475569'}
           scale={[18, 18, 1]}
           position={[0, -3, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
@@ -1334,42 +1849,70 @@ export function StudioEnvironment({ theme = 'DARK_SHOWROOM' }) {
   )
 }
 
-// ─── Smooth Camera Transition Rig (Yields Immediately on User Drag) ────────────
-export function SmoothCameraRig({ targetPos, targetLookAt = [0, 0.45, 0], animTick = 0, orbitRef }) {
-  const { camera } = useThree()
+// ─── Smooth Camera Transition Rig (Yields Immediately on User Drag or Auto-Rotate) ──
+export function SmoothCameraRig({
+  targetPos,
+  targetLookAt = [0, 0.45, 0],
+  animTick = 0,
+  orbitRef,
+  autoRotate = false,
+  onManualInteraction,
+}) {
+  const { camera, controls: defaultControls } = useThree()
   const activeRef = useRef(false)
+  const animStartRef = useRef(0)
   const goalPos = useMemo(() => new THREE.Vector3(), [])
   const goalLook = useMemo(() => new THREE.Vector3(), [])
+  const activeControls = defaultControls || orbitRef?.current
 
   useEffect(() => {
-    if (!animTick || !targetPos) return
+    if (!animTick || !targetPos || autoRotate) {
+      activeRef.current = false
+      return
+    }
     goalPos.set(targetPos[0], targetPos[1], targetPos[2])
     goalLook.set(targetLookAt[0], targetLookAt[1], targetLookAt[2])
     activeRef.current = true
-  }, [animTick, targetPos, targetLookAt, goalPos, goalLook])
+    animStartRef.current = performance.now()
+  }, [animTick, targetPos, targetLookAt, autoRotate, goalPos, goalLook])
 
   useEffect(() => {
-    const controls = orbitRef?.current
+    const controls = activeControls
     if (!controls) return
     const stopAnim = () => {
       activeRef.current = false
+      onManualInteraction?.()
     }
     controls.addEventListener('start', stopAnim)
     return () => {
       controls.removeEventListener('start', stopAnim)
     }
-  }, [orbitRef])
+  }, [activeControls, onManualInteraction])
 
   useFrame((_, delta) => {
-    if (!activeRef.current || !orbitRef?.current) return
+    const controls = activeControls || orbitRef?.current
+    if (!controls) return
+    if (autoRotate) {
+      activeRef.current = false
+      return
+    }
+    if (!activeRef.current) return
+
+    const elapsed = performance.now() - animStartRef.current
+    if (elapsed > 1400) {
+      activeRef.current = false
+      return
+    }
+
     const alpha = 1 - Math.exp(-delta * 6.5)
     camera.position.lerp(goalPos, alpha)
-    orbitRef.current.target.lerp(goalLook, alpha)
-    orbitRef.current.update()
-    if (camera.position.distanceTo(goalPos) < 0.02) {
+    controls.target.lerp(goalLook, alpha)
+    controls.update()
+
+    if (camera.position.distanceTo(goalPos) < 0.03 && controls.target.distanceTo(goalLook) < 0.02) {
       camera.position.copy(goalPos)
-      orbitRef.current.target.copy(goalLook)
-      orbitRef.current.update()
+      controls.target.copy(goalLook)
+      controls.update()
       activeRef.current = false
     }
   })
@@ -1381,34 +1924,15 @@ export function SmoothCameraRig({ targetPos, targetLookAt = [0, 0.45, 0], animTi
 export function ShowroomFloor({ theme = 'DAYLIGHT_STUDIO' }) {
   const cfg = STUDIO_THEMES[theme] || STUDIO_THEMES.DAYLIGHT_STUDIO
   return (
-    <>
-      {!cfg.isLight && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
-          <circleGeometry args={[14, 64]} />
-          <MeshReflectorMaterial
-            blur={[350, 90]}
-            resolution={512}
-            mixBlur={1}
-            mixStrength={34}
-            roughness={1}
-            depthScale={1.1}
-            minDepthThreshold={0.4}
-            maxDepthThreshold={1.4}
-            color={cfg.floorColor}
-            metalness={0.55}
-          />
-        </mesh>
-      )}
-      <ContactShadows
-        position={[0, -0.002, 0]}
-        opacity={cfg.isLight ? 0.86 : cfg.shadowOpacity}
-        scale={cfg.isLight ? 8.8 : 12}
-        blur={cfg.isLight ? 1.45 : 2.3}
-        far={cfg.isLight ? 2.4 : 8}
-        resolution={512}
-        color="#090d16"
-      />
-    </>
+    <ContactShadows
+      position={[0, -0.002, 0]}
+      opacity={cfg.isLight ? 0.86 : 0.88}
+      scale={8.8}
+      blur={1.45}
+      far={2.4}
+      resolution={512}
+      color={cfg.isLight ? '#090d16' : '#03050a'}
+    />
   )
 }
 
@@ -1418,34 +1942,50 @@ export function StudioLights({ theme = 'DAYLIGHT_STUDIO' }) {
   return (
     <>
       <ambientLight intensity={cfg.ambientIntensity} color="#ffffff" />
+      <hemisphereLight
+        args={[cfg.isLight ? '#ffffff' : '#f1f5f9', cfg.isLight ? '#cbd5e1' : '#334155', cfg.isLight ? 0.45 : 0.92]}
+      />
+      {/* Hero Front-3/4 Key Spotlight */}
       <spotLight
-        position={[5, 8, -6]}
-        angle={0.35}
-        penumbra={0.6}
-        intensity={cfg.isLight ? 3.2 : 4.0}
+        position={[5.2, 8.2, 6.2]}
+        angle={0.42}
+        penumbra={0.65}
+        intensity={cfg.isLight ? 3.2 : 5.4}
         color="#ffffff"
         castShadow={!cfg.isLight}
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0001}
       />
+      {/* Opposite Side & Wheel Highlight Spot */}
       <spotLight
-        position={[-5, 6, 4]}
-        angle={0.4}
+        position={[-5.6, 5.5, 4.8]}
+        angle={0.48}
+        penumbra={0.75}
+        intensity={cfg.isLight ? 1.8 : 3.8}
+        color={cfg.isLight ? cfg.accentLight : '#f8fafc'}
+      />
+      {/* Rear 3/4 Rim Kicker Spot */}
+      <spotLight
+        position={[-4.5, 6.8, -6.2]}
+        angle={0.45}
         penumbra={0.7}
-        intensity={cfg.isLight ? 1.8 : 2.5}
+        intensity={cfg.isLight ? 1.6 : 4.2}
         color={cfg.accentLight}
       />
+      {/* Top Overhead Showcase Fill */}
       <spotLight
         position={[0, 10, 0]}
-        angle={0.6}
+        angle={0.65}
         penumbra={1}
-        intensity={cfg.isLight ? 2.2 : 1.5}
+        intensity={cfg.isLight ? 2.2 : 3.0}
         color="#ffffff"
       />
       {!cfg.isLight && (
         <>
-          <pointLight position={[0, 1.5, -4]} intensity={0.55} color={cfg.accentLight} />
-          <pointLight position={[0, 0.5, 4]} intensity={0.35} color="#ff3010" />
+          {/* Front-Low Grill/Splitter Fill & Rear Diffuser Kicker */}
+          <pointLight position={[2.8, 1.2, 4.4]} intensity={1.1} distance={9} decay={2} color="#ffffff" />
+          <pointLight position={[-2.6, 1.4, -4.4]} intensity={0.95} distance={9} decay={2} color={cfg.accentLight} />
+          <pointLight position={[4.2, 0.9, 0.8]} intensity={0.85} distance={8} decay={2} color="#e2e8f0" />
         </>
       )}
     </>

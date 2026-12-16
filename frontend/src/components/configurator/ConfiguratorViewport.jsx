@@ -92,7 +92,7 @@ export default function ConfiguratorViewport({
 
       {/* THREE.JS CANVAS (Balanced Full-Car Studio Viewport) */}
       <Canvas
-        camera={{ position: [4.6, 1.9, 5.5], fov: 42 }}
+        camera={{ position: [3.6, 1.5, 4.3], fov: 42 }}
         shadows
         dpr={[1, 2]}
         gl={{ antialias: true, toneMapping: 3, toneMappingExposure: isDark ? 1.2 : 1.05 }}

@@ -62,7 +62,19 @@ export default function StudioFloatingOverlays({
     (brakeDiscStyle !== 'OEM' ? 1 : 0) +
     (rideHeightMm !== 0 || wheelOffsetMm !== 0 ? 1 : 0)
 
-  const glassPill = 'bg-[#0e1018]/90 text-white border-white/15 shadow-xl'
+  const glassPill = isLightTheme
+    ? 'bg-white/95 text-slate-900 border-slate-300 shadow-md'
+    : 'bg-[#10121c]/92 text-white border-white/20 shadow-xl'
+  const popoverClass = isLightTheme
+    ? 'bg-white/98 border-slate-300 text-slate-900 shadow-2xl'
+    : 'bg-[#11131f]/96 border-white/20 text-white shadow-2xl'
+  const mutedText = isLightTheme ? 'text-slate-600' : 'text-slate-300'
+  const subtleDivider = isLightTheme ? 'border-slate-200' : 'border-white/15'
+  const accentText = isLightTheme ? 'text-[#0213B2]' : 'text-[#93C5FD]'
+  const priceText = isLightTheme ? 'text-emerald-700' : 'text-emerald-400'
+  const itemRowClass = isLightTheme
+    ? 'bg-slate-50 border-slate-200 text-slate-900'
+    : 'bg-white/[0.06] border-white/15 text-white'
 
   return (
     <>
@@ -74,31 +86,33 @@ export default function StudioFloatingOverlays({
             <button
               type="button"
               onClick={onNavigateCars}
+              data-preserve-white={isLightTheme ? 'true' : undefined}
               title="Back to Vehicle Catalog (/cars)"
               className={`px-2.5 py-2 rounded-xl backdrop-blur-md border flex items-center gap-1.5 text-xs font-bold hover:border-[#6091C3] transition-all cursor-pointer ${glassPill}`}
             >
-              <span className="material-symbols-outlined text-base text-[#93C5FD]">garage_home</span>
+              <span className={`material-symbols-outlined text-base ${accentText}`}>garage_home</span>
               <span className="hidden sm:inline">Garage</span>
             </button>
 
             <button
               type="button"
               onClick={onToggleModelDrawer}
+              data-preserve-white={isLightTheme ? 'true' : undefined}
               className={`px-3 py-1.5 rounded-xl backdrop-blur-md border flex items-center gap-2 text-left hover:border-[#6091C3] transition-all cursor-pointer ${glassPill}`}
             >
               <span
-                className="w-2.5 h-2.5 rounded-full border border-white/40 shrink-0"
+                className={`w-2.5 h-2.5 rounded-full border shrink-0 ${isLightTheme ? 'border-slate-400' : 'border-white/40'}`}
                 style={{ backgroundColor: activeCar?.accentColor || '#0213B2' }}
               />
               <div className="min-w-0">
                 <span className="text-xs font-black uppercase tracking-wide block leading-tight truncate max-w-[165px] sm:max-w-[230px]">
                   {activeCar?.brand} {activeCar?.model}
                 </span>
-                <span className="text-[9.5px] font-mono text-white/60 block leading-tight">
+                <span className={`text-[9.5px] font-mono block leading-tight ${mutedText}`}>
                   {activeCar?.year} · PCD {activeCar?.stockBoltPattern || '5x120'}
                 </span>
               </div>
-              <span className="material-symbols-outlined text-base text-white/55">
+              <span className={`material-symbols-outlined text-base ${mutedText}`}>
                 {showModelDrawer ? 'expand_less' : 'expand_more'}
               </span>
             </button>
@@ -106,6 +120,7 @@ export default function StudioFloatingOverlays({
             <button
               type="button"
               onClick={onToggleSpecsCard}
+              data-preserve-white={isLightTheme && !showSpecsCard ? 'true' : undefined}
               className={`px-2.5 py-2 rounded-xl backdrop-blur-md border flex items-center gap-1 text-[11px] font-bold transition-all cursor-pointer ${
                 showSpecsCard
                   ? 'bg-[#0213B2] text-white border-[#6091C3]'
@@ -119,15 +134,18 @@ export default function StudioFloatingOverlays({
 
           {/* Quick Car Switcher Popover (offset clear of Left Dock) */}
           {showModelDrawer && (
-            <div className="w-80 max-h-72 overflow-y-auto rounded-2xl bg-[#10121b]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-2 space-y-1 sm:ml-20 z-40">
+            <div
+              data-preserve-white={isLightTheme ? 'true' : undefined}
+              className={`w-80 max-h-72 overflow-y-auto rounded-2xl backdrop-blur-xl border p-2 space-y-1 sm:ml-20 z-40 ${popoverClass}`}
+            >
               <div className="flex items-center justify-between px-2 py-1">
-                <span className="text-[10px] font-mono uppercase tracking-widest text-white/50">
+                <span className={`text-[10px] font-mono uppercase tracking-widest ${mutedText}`}>
                   Quick Switch Vehicle ({carList.length})
                 </span>
                 <button
                   type="button"
                   onClick={onNavigateCars}
-                  className="text-[10px] font-bold text-[#93C5FD] hover:underline cursor-pointer"
+                  className={`text-[10px] font-bold hover:underline cursor-pointer ${accentText}`}
                 >
                   Full Catalog →
                 </button>
@@ -140,17 +158,26 @@ export default function StudioFloatingOverlays({
                     type="button"
                     onClick={() => onSelectModel?.(car)}
                     className={`w-full p-2 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
-                      active ? 'bg-[#0213B2]/30 border-[#6091C3] text-white' : 'bg-white/5 border-white/10 hover:bg-white/10 text-white/90'
+                      active
+                        ? isLightTheme
+                          ? 'bg-[#E8EDFF] border-[#0213B2] text-slate-950'
+                          : 'bg-[#0213B2]/35 border-[#60A5FA] text-white'
+                        : isLightTheme
+                          ? 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-900'
+                          : 'bg-white/[0.05] border-white/15 hover:bg-white/[0.1] text-white'
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-3 h-3 rounded-full border border-white/30 shrink-0" style={{ backgroundColor: car.defaultBody }} />
+                      <span
+                        className={`w-3 h-3 rounded-full border shrink-0 ${isLightTheme ? 'border-slate-400' : 'border-white/35'}`}
+                        style={{ backgroundColor: car.defaultBody }}
+                      />
                       <div className="min-w-0">
                         <p className="text-xs font-bold truncate">{car.brand} {car.model}</p>
-                        <p className="text-[9.5px] font-mono text-white/50 truncate">{car.year} · {car.stockBoltPattern}</p>
+                        <p className={`text-[9.5px] font-mono truncate ${mutedText}`}>{car.year} · {car.stockBoltPattern}</p>
                       </div>
                     </div>
-                    <span className="text-[10px] font-mono text-emerald-400 shrink-0">${(car.price || 0).toLocaleString()}</span>
+                    <span className={`text-[10px] font-mono font-bold shrink-0 ${priceText}`}>${(car.price || 0).toLocaleString()}</span>
                   </button>
                 )
               })}
@@ -159,15 +186,18 @@ export default function StudioFloatingOverlays({
 
           {/* Floating Technical Specs & Fitment Overlay (offset clear of Left Dock) */}
           {showSpecsCard && activeCar && (
-            <div className="w-80 rounded-2xl bg-[#10121b]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-3 space-y-2.5 sm:ml-20 z-40">
-              <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                <span className="text-xs font-black uppercase tracking-wider text-white">
+            <div
+              data-preserve-white={isLightTheme ? 'true' : undefined}
+              className={`w-80 rounded-2xl backdrop-blur-xl border p-3 space-y-2.5 sm:ml-20 z-40 ${popoverClass}`}
+            >
+              <div className={`flex items-center justify-between border-b pb-2 ${subtleDivider}`}>
+                <span className="text-xs font-black uppercase tracking-wider">
                   {activeCar.brand} {activeCar.model} Specs
                 </span>
                 <button
                   type="button"
                   onClick={onToggleSpecsCard}
-                  className="text-white/50 hover:text-white cursor-pointer"
+                  className={`${mutedText} hover:text-current cursor-pointer`}
                 >
                   <span className="material-symbols-outlined text-sm">close</span>
                 </button>
@@ -175,14 +205,16 @@ export default function StudioFloatingOverlays({
 
               {activeCar.specs && (
                 <>
-                  <div className="flex gap-1 p-0.5 rounded-lg bg-white/5">
+                  <div className={`flex gap-1 p-0.5 rounded-lg ${isLightTheme ? 'bg-slate-100 border border-slate-200' : 'bg-white/[0.06]'}`}>
                     {Object.keys(activeCar.specs).map(k => (
                       <button
                         key={k}
                         type="button"
                         onClick={() => onSpecsTabChange?.(k)}
                         className={`flex-1 py-1 rounded-md text-[9.5px] font-bold uppercase cursor-pointer ${
-                          specsTab === k ? 'bg-[#0213B2] text-white' : 'text-white/50 hover:text-white'
+                          specsTab === k
+                            ? 'bg-[#0213B2] text-white'
+                            : isLightTheme ? 'text-slate-700 hover:text-slate-950' : 'text-slate-300 hover:text-white'
                         }`}
                       >
                         {k}
@@ -191,9 +223,9 @@ export default function StudioFloatingOverlays({
                   </div>
                   <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
                     {(activeCar.specs[specsTab] || []).map(row => (
-                      <div key={row.label} className="flex justify-between text-[10.5px] py-1 border-b border-white/10 last:border-0">
-                        <span className="text-white/55">{row.label}</span>
-                        <span className="text-white font-mono font-semibold text-right">{row.value}</span>
+                      <div key={row.label} className={`flex justify-between text-[10.5px] py-1 border-b last:border-0 ${subtleDivider}`}>
+                        <span className={mutedText}>{row.label}</span>
+                        <span className="font-mono font-semibold text-right">{row.value}</span>
                       </div>
                     ))}
                   </div>
@@ -209,7 +241,7 @@ export default function StudioFloatingOverlays({
             <button
               type="button"
               onClick={onTogglePartsManifest}
-              className="px-3 py-2 rounded-xl bg-[#0213B2]/95 hover:bg-[#0115BC] border border-[#6091C3]/60 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg cursor-pointer transition-all"
+              className="px-3 py-2 rounded-xl bg-[#0213B2] hover:bg-[#0115BC] border border-[#6091C3]/60 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg cursor-pointer transition-all"
             >
               <span className="material-symbols-outlined text-sm">receipt_long</span>
               <span>Parts Used</span>
@@ -218,20 +250,27 @@ export default function StudioFloatingOverlays({
               </span>
             </button>
 
-            <div className={`px-3 py-1.5 rounded-xl backdrop-blur-md border flex items-center gap-2 ${glassPill}`}>
+            <div
+              data-preserve-white={isLightTheme ? 'true' : undefined}
+              className={`px-3 py-1.5 rounded-xl backdrop-blur-md border flex items-center gap-2 ${glassPill}`}
+            >
               <div className="text-right leading-tight hidden sm:block">
-                <span className="text-[9px] font-mono text-white/50 uppercase block">Est. Build</span>
-                <span className="text-xs font-black font-mono text-emerald-400">
+                <span className={`text-[9px] font-mono uppercase block ${mutedText}`}>Est. Build</span>
+                <span className={`text-xs font-black font-mono ${priceText}`}>
                   ${totalEstimatedCost.toLocaleString()}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={onOpenSaveModal}
-                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer border ${
+                  isLightTheme
+                    ? 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-900'
+                    : 'bg-white/10 hover:bg-white/20 border-white/10 text-white'
+                }`}
                 title="Save & Share Build Link"
               >
-                <span className="material-symbols-outlined text-sm text-[#93C5FD]">bookmark_add</span>
+                <span className={`material-symbols-outlined text-sm ${accentText}`}>bookmark_add</span>
                 <span className="hidden md:inline">Save / Share</span>
               </button>
               <button
@@ -247,38 +286,41 @@ export default function StudioFloatingOverlays({
 
           {/* Parts Used Popover (offset sm:mr-20 so it NEVER overlaps Right Dock!) */}
           {showPartsManifest && (
-            <div className="w-80 rounded-2xl bg-[#10121b]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-3 space-y-2 sm:mr-20 z-40">
-              <div className="flex items-center justify-between border-b border-white/10 pb-2">
+            <div
+              data-preserve-white={isLightTheme ? 'true' : undefined}
+              className={`w-80 rounded-2xl backdrop-blur-xl border p-3 space-y-2 sm:mr-20 z-40 ${popoverClass}`}
+            >
+              <div className={`flex items-center justify-between border-b pb-2 ${subtleDivider}`}>
                 <div>
-                  <h4 className="text-xs font-black uppercase tracking-wider text-white">Installed Build Manifest</h4>
-                  <p className="text-[10px] font-mono text-emerald-400">
+                  <h4 className="text-xs font-black uppercase tracking-wider">Installed Build Manifest</h4>
+                  <p className={`text-[10px] font-mono ${priceText}`}>
                     {optionsTotal > 0 ? `+$${optionsTotal.toLocaleString()} aftermarket parts` : 'Factory OEM Configuration'}
                   </p>
                 </div>
-                <button type="button" onClick={onTogglePartsManifest} className="text-white/50 hover:text-white cursor-pointer">
+                <button type="button" onClick={onTogglePartsManifest} className={`${mutedText} hover:text-current cursor-pointer`}>
                   <span className="material-symbols-outlined text-sm">close</span>
                 </button>
               </div>
 
               <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
                 {selectedParts.length === 0 && brakeDiscStyle === 'OEM' && rideHeightMm === 0 && wheelOffsetMm === 0 ? (
-                  <p className="text-[11px] text-white/50 py-4 text-center font-mono">
+                  <p className={`text-[11px] py-4 text-center font-mono ${mutedText}`}>
                     No aftermarket parts added yet. Open Parts or Stance on the left!
                   </p>
                 ) : (
                   <>
                     {selectedParts.map((part, i) => (
-                      <div key={part.sku || i} className="p-2 rounded-lg bg-white/5 border border-white/10 flex items-center justify-between gap-2">
+                      <div key={part.sku || i} className={`p-2 rounded-lg border flex items-center justify-between gap-2 ${itemRowClass}`}>
                         <div className="min-w-0">
-                          <span className="text-[9px] font-mono text-[#93C5FD] uppercase block">{part.category}</span>
-                          <span className="text-[11px] font-bold text-white truncate block">{part.name || part.partName}</span>
-                          <span className="text-[10px] font-mono text-white/55">+${(part.priceUsd || 0).toLocaleString()}</span>
+                          <span className={`text-[9px] font-mono uppercase block ${accentText}`}>{part.category}</span>
+                          <span className="text-[11px] font-bold truncate block">{part.name || part.partName}</span>
+                          <span className={`text-[10px] font-mono ${mutedText}`}>+${(part.priceUsd || 0).toLocaleString()}</span>
                         </div>
                         {onRemovePart && (
                           <button
                             type="button"
                             onClick={() => onRemovePart(part)}
-                            className="p-1 rounded-md text-white/50 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                            className={`p-1 rounded-md hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer ${mutedText}`}
                             title="Remove part"
                           >
                             <span className="material-symbols-outlined text-sm">close</span>
@@ -287,15 +329,15 @@ export default function StudioFloatingOverlays({
                       </div>
                     ))}
                     {brakeDiscStyle !== 'OEM' && (
-                      <div className="px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] font-mono text-white/90 flex justify-between">
+                      <div className={`px-2 py-1.5 rounded-lg border text-[10px] font-mono flex justify-between ${itemRowClass}`}>
                         <span>Brake Rotor Spec</span>
-                        <span className="text-[#93C5FD]">{brakeDiscStyle}</span>
+                        <span className={accentText}>{brakeDiscStyle}</span>
                       </div>
                     )}
                     {(rideHeightMm !== 0 || wheelOffsetMm !== 0) && (
-                      <div className="px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[10px] font-mono text-white/90 flex justify-between">
+                      <div className={`px-2 py-1.5 rounded-lg border text-[10px] font-mono flex justify-between ${itemRowClass}`}>
                         <span>Stance Tuning</span>
-                        <span className="text-[#93C5FD]">{rideHeightMm}mm · +{wheelOffsetMm}mm</span>
+                        <span className={accentText}>{rideHeightMm}mm · +{wheelOffsetMm}mm</span>
                       </div>
                     )}
                   </>
@@ -315,9 +357,10 @@ export default function StudioFloatingOverlays({
               key={mode.id}
               type="button"
               onClick={() => onToggleDock(mode.id)}
+              data-preserve-white="true"
               className={`w-14 sm:w-16 py-2.5 px-1 rounded-xl backdrop-blur-md border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
                 isActive
-                  ? 'bg-white text-[#0b0c12] border-white shadow-xl scale-105'
+                  ? 'bg-[#0213B2] text-white border-[#6091C3] shadow-xl scale-105'
                   : `${glassPill} hover:border-[#6091C3] hover:scale-105`
               }`}
             >
@@ -336,7 +379,7 @@ export default function StudioFloatingOverlays({
             icon: 'compare',
             label: compareStock ? 'Stock On' : 'Stock vs Mod',
             active: compareStock,
-            dot: compareStock ? 'bg-amber-400' : 'bg-white/25',
+            dot: compareStock ? 'bg-amber-400' : (isLightTheme ? 'bg-slate-400' : 'bg-white/30'),
             onClick: onToggleCompareStock,
           },
           {
@@ -352,7 +395,7 @@ export default function StudioFloatingOverlays({
             icon: 'light_mode',
             label: 'Lights',
             active: lightsOn,
-            dot: lightsOn ? 'bg-amber-400' : 'bg-white/25',
+            dot: lightsOn ? 'bg-amber-400' : (isLightTheme ? 'bg-slate-400' : 'bg-white/30'),
             onClick: onToggleLights,
           },
           {
@@ -360,7 +403,7 @@ export default function StudioFloatingOverlays({
             icon: '360',
             label: '360° Spin',
             active: autoRotate,
-            dot: autoRotate ? 'bg-[#6091C3]' : 'bg-white/25',
+            dot: autoRotate ? 'bg-[#6091C3]' : (isLightTheme ? 'bg-slate-400' : 'bg-white/30'),
             onClick: onToggleAutoRotate,
           },
           {
@@ -384,6 +427,7 @@ export default function StudioFloatingOverlays({
             key={btn.id}
             type="button"
             onClick={btn.onClick}
+            data-preserve-white={isLightTheme && !btn.active ? 'true' : undefined}
             title={btn.label}
             className={`w-14 sm:w-[68px] py-2 px-1 rounded-xl backdrop-blur-md border flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer relative ${
               btn.active

@@ -176,12 +176,12 @@ export default function EcosystemWorkflowSection() {
 
               <div className="mt-8 pt-6 border-t border-[#E2E8F0] dark:border-[#282A3A]">
                 <Link
-                  to="/sales"
+                  to="/configurator"
                   className="w-full py-3 px-4 rounded-xl bg-white dark:bg-[#1E254A] hover:bg-slate-50 dark:hover:bg-[#23348C] border-2 border-[#CBD5E1] dark:border-[#384580] hover:border-[#0213B2] dark:hover:border-[#60A5FA] text-[#0213B2] dark:text-[#60A5FA] font-['Montserrat'] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs"
                   data-preserve-white="true"
                 >
-                  <span className="material-symbols-outlined text-sm">tablet_mac</span>
-                  <span>Explore Showroom Sales Mode</span>
+                  <span className="material-symbols-outlined text-sm">view_in_ar</span>
+                  <span>Launch 3D Showroom Studio</span>
                 </Link>
               </div>
             </div>

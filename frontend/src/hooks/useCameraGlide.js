@@ -84,7 +84,7 @@ export function useCameraGlide(orbitRef) {
 
   // Camera transition state
   const [cameraGoal, setCameraGoal] = useState({
-    position: [4.6, 1.9, 5.5],
+    position: [3.6, 1.5, 4.3],
     target: [0, 0.45, 0],
     presetName: '3/4 Front'
   })

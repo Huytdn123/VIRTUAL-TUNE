@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { partApi } from '../services/api'
+import { partApi, SKU_DEFAULT_IMAGES } from '../services/api'
 import { useAuth } from '../contexts/AuthContext'
 import InventoryProcurementPage from './InventoryProcurementPage'
 
@@ -13,19 +13,7 @@ const STORE_CATEGORIES = [
   { id: 'aero', label: 'Carbon Aero Kits', icon: 'speed' }
 ]
 
-const SKU_IMAGE_MAP = {
-  'BBS-FIR-992-TITAN': '/images/bbs-fi-r-wheel.jpg',
-  'BBS-CHR-F30-5X120': '/images/bbs-fi-r-wheel.jpg',
-  'RAYS-TE37-ULTRA-20': '/images/rays-te37-ultra.jpg',
-  'WORK-VSXX-19-F458': '/images/work-vs-xx-wheel.jpg',
-  'GEN-GTWING-F458': '/images/carbon-gt-wing.jpg',
-  'MP-DUCKTAIL-F30': '/images/carbon-aero-package.jpg',
-  'CARB-AERO-F458': '/images/carbon-aero-package.jpg',
-  'AKR-EVO-TITAN-992': '/images/akrapovic-evolution-line.jpg',
-  'KW-35271842-V4CS': '/images/kw-v4-clubsport.jpg',
-  'BRM-1N1.9042A2': '/images/brembo-gt-brake-kit.jpg',
-  'VOR-CF-AERO-992': '/images/gt3-carbon-wing.jpg'
-}
+const SKU_IMAGE_MAP = SKU_DEFAULT_IMAGES
 
 function normalizeStoreCategory(rawCategory) {
   const cat = (rawCategory || '').toLowerCase()

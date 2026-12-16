@@ -29,7 +29,7 @@ function resolveHardwareImage(hw, rawName) {
   if (/brembo/i.test(rawName) || /brake/i.test(category) || hw.sku === 'BRM-1N1.9042A2') {
     return '/images/brembo-gt-brake-kit.jpg'
   }
-  return '/images/vorsteiner-carbon-aero.jpg'
+  return '/images/gt3-carbon-wing.jpg'
 }
 
 function resolveHardwareShortName(rawName) {
