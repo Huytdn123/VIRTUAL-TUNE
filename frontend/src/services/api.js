@@ -67,11 +67,21 @@ export const normalizeCar = (c) => {
   }
 }
 
+const AVAILABLE_MODEL_PATHS = new Set([
+  '/models/ferrari.glb',
+  '/models/lamborghini.glb',
+  '/models/porsche.glb',
+  '/models/mclaren.glb',
+  '/models/bmw.glb',
+  '/models/bmw_f30.glb',
+  '/models/vinfast/vf3-plus-2026/vinfast_vf3_plus_2026.glb',
+])
+
 export const carApi = {
   getAll: async () => {
     const res = await client.get('/cars')
     const data = Array.isArray(res.data) ? res.data : []
-    return data.map(normalizeCar)
+    return data.map(normalizeCar).filter((car) => AVAILABLE_MODEL_PATHS.has(car.modelPath))
   },
   getById: async (id) => {
     const res = await client.get(`/cars/${id}`)
@@ -79,7 +89,7 @@ export const carApi = {
   }
 }
 
-const SKU_DEFAULT_IMAGES = {
+export const SKU_DEFAULT_IMAGES = {
   'BBS-FIR-992-TITAN': '/images/bbs-fi-r-wheel.jpg',
   'BBS-CHR-F30-5X120': '/images/bbs-fi-r-wheel.jpg',
   'RAYS-TE37-ULTRA-20': '/images/rays-te37-ultra.jpg',
@@ -90,7 +100,7 @@ const SKU_DEFAULT_IMAGES = {
   'AKR-EVO-TITAN-992': '/images/akrapovic-evolution-line.jpg',
   'KW-35271842-V4CS': '/images/kw-v4-clubsport.jpg',
   'BRM-1N1.9042A2': '/images/brembo-gt-brake-kit.jpg',
-  'VOR-CF-AERO-992': '/images/vorsteiner-carbon-aero.jpg'
+  'VOR-CF-AERO-992': '/images/gt3-carbon-wing.jpg'
 }
 
 export const normalizePart = (p) => {

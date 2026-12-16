@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, Suspense, useRef } from 'react
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useTheme } from '../contexts/ThemeContext'
 import {
   VehicleModel3D,
   ShowroomFloor,
@@ -17,51 +18,32 @@ import CameraPresetsBar from '../components/configurator/CameraPresetsBar'
 import SaveBuildModal from '../components/configurator/SaveBuildModal'
 import StudioBottomShelf from '../components/configurator/StudioBottomShelf'
 import StudioFloatingOverlays from '../components/configurator/StudioFloatingOverlays'
+import {
+  BODY_COLORS,
+  RIM_COLORS,
+  GLASS_COLORS,
+  INTERIOR_COLORS,
+  resolveWheelFinishPreset,
+} from '../constants/configuratorPresets'
 
-const BODY_COLORS = [
-  { hex: '#CC0000', name: 'Rosso Corsa', finish: 'Metallic' },
-  { hex: '#1A1A1A', name: 'Nero Daytona', finish: 'Solid' },
-  { hex: '#F5C400', name: 'Giallo Modena', finish: 'Metallic' },
-  { hex: '#FAFAFA', name: 'Bianco Italia', finish: 'Pearl' },
-  { hex: '#B87A2A', name: 'Bronzo Fiorano', finish: 'Metallic' },
-  { hex: '#FF6B00', name: 'McLaren Papaya Orange', finish: 'Metallic' },
-  { hex: '#1B4D8E', name: 'Le Mans Blue', finish: 'Metallic' },
-  { hex: '#2D5A27', name: 'British Racing Green', finish: 'Satin' },
-  { hex: '#7A7A7A', name: 'Grigio Silverstone', finish: 'Metallic' },
-  { hex: '#0A1A6E', name: 'Blu Tour de France', finish: 'Metallic' },
-]
-
-const RIM_COLORS = [
-  { hex: '#CCCCCC', name: 'Argento (Silver)' },
-  { hex: '#1A1A1A', name: 'Nero Lucido (Gloss Black)' },
-  { hex: '#B87A2A', name: 'Oro Spazzolato (Brushed Gold)' },
-  { hex: '#4A4A4A', name: 'Grigio Antracite (Anthracite)' },
-  { hex: '#2D2D2D', name: 'Gunmetal Dark' },
-  { hex: '#8C6A3A', name: 'Bronze Satin' },
-  { hex: '#5C5C5C', name: 'Titanium Matte' },
-]
-
-const GLASS_COLORS = [
-  { hex: '#161c24', name: 'OEM Clear (Light Tint)' },
-  { hex: '#0a0d12', name: 'Nero Privacy Tint' },
-  { hex: '#142218', name: 'European Green Acoustic' },
-  { hex: '#1c2432', name: 'Smoked Blue Polarized' },
-]
-
-export const INTERIOR_COLORS = [
-  { hex: '#1A1A1A', name: 'Nero', finish: 'Full Grain Leather' },
-  { hex: '#8B0000', name: 'Rosso', finish: 'Semi-Aniline Leather' },
-  { hex: '#8B5A2B', name: 'Cuoio', finish: 'Poltrona Frau Leather' },
-  { hex: '#E6DAC8', name: 'Crema', finish: 'Alcantara & Nappa' },
-]
+export { INTERIOR_COLORS }
 
 const CAMERA_TARGET = [0, 0.45, 0]
+const DEFAULT_CAMERA_POS = [3.6, 1.5, 4.3]
 
 const PART_CAMERA_PRESETS = {
-  wheels: { label: 'Side', pos: [5.2, 0.95, 2.3] },
-  brakes: { label: 'Side', pos: [4.0, 0.72, 1.75] },
-  spoilers: { label: 'Rear 3/4', pos: [-4.6, 1.75, -5.2] },
-  aero: { label: 'Front 3/4', pos: [4.6, 1.45, 5.3] },
+  wheels:   { label: null,        pos: [2.35, 0.62, 2.25],  target: [0.85, 0.36, 1.18] },
+  brakes:   { label: null,        pos: [2.15, 0.56, 2.05],  target: [0.85, 0.36, 1.18] },
+  spoilers: { label: 'Rear 3/4',  pos: [-2.45, 1.65, -3.55], target: [0, 0.92, -1.55] },
+  aero:     { label: 'Front 3/4', pos: [2.55, 0.78, 3.75],  target: [0, 0.38, 1.45] },
+  hardware: { label: null,        pos: [1.35, 0.62, -3.55], target: [0, 0.42, -1.95] },
+}
+
+const PAINT_ZONE_CAMERA_PRESETS = {
+  body:     { label: 'Front 3/4', pos: DEFAULT_CAMERA_POS,     target: CAMERA_TARGET },
+  rim:      { label: null,        pos: [2.30, 0.60, 2.20],  target: [0.85, 0.36, 1.18] },
+  interior: { label: null,        pos: [1.38, 1.30, 0.68],  target: [0.05, 0.74, 0.15] },
+  glass:    { label: null,        pos: [2.85, 1.25, 2.25],  target: [0, 0.65, 0.15] },
 }
 
 const DEFAULT_AERO_PART = {
@@ -137,13 +119,15 @@ function getEffectiveAppearance(compareStock, activeCar, state) {
       rimColor: activeCar.defaultRim || '#CCCCCC',
       glassColor: GLASS_COLORS[0].hex,
       interiorColor: INTERIOR_COLORS[0].hex,
-      caliperColor: '#1f2937',
+      caliperColor: activeCar.defaultCaliper || '#DC2626',
       brakeDiscStyle: 'OEM',
       rideHeightMm: 0,
       wheelOffsetMm: 0,
       selectedWheel: null,
+      wheelFinish: RIM_COLORS[0].id,
       selectedBodykit: null,
       selectedSpoiler: null,
+      selectedParts: [],
     }
   }
   return state
@@ -222,12 +206,13 @@ function applyCarDefaultsToState(car, setters) {
   const defBody = car.defaultBodyColor || car.defaultBody || '#CC0000'
   const defRim = car.defaultRimColor || car.defaultRim || '#CCCCCC'
   const matchedBody = BODY_COLORS.find(c => c.hex.toLowerCase() === defBody.toLowerCase()) || { hex: defBody, name: 'OEM Color', finish: 'Metallic' }
-  const matchedRim = RIM_COLORS.find(c => c.hex.toLowerCase() === defRim.toLowerCase()) || { hex: defRim, name: 'OEM Rim' }
+  const matchedRim = resolveWheelFinishPreset(null, defRim)
   setters.setBodyColor(defBody)
   setters.setBodyFinish(matchedBody.finish || 'Metallic')
   setters.setSelectedBody(matchedBody)
   setters.setRimColor(defRim)
   setters.setSelectedRim(matchedRim)
+  setters.setWheelFinish?.(matchedRim.id)
   setters.setGlassColor(GLASS_COLORS[0].hex)
   setters.setSelectedGlass(GLASS_COLORS[0])
   setters.setInteriorColor(INTERIOR_COLORS[0].hex)
@@ -270,9 +255,10 @@ function restoreSavedBaseColors(build, setters) {
     setters.setBodyFinish(build.bodyFinish || restoredBody.finish || 'Metallic')
   }
   if (build.rimColor) {
+    const matchedRim = RIM_COLORS.find(c => c.hex.toLowerCase() === build.rimColor.toLowerCase())
     setters.setRimColor(build.rimColor)
-    const restoredRim = RIM_COLORS.find(c => c.hex.toLowerCase() === build.rimColor.toLowerCase()) || { hex: build.rimColor, name: 'Custom Rim' }
-    setters.setSelectedRim(restoredRim)
+    setters.setSelectedRim(matchedRim || { hex: build.rimColor, name: 'Custom Rim' })
+    setters.setWheelFinish(resolveWheelFinishPreset(null, build.rimColor).id)
   }
   if (build.glassColor) {
     setters.setGlassColor(build.glassColor)
@@ -296,7 +282,10 @@ function restoreSavedCustomPartsCfg(cfg, setters) {
   if (cfg.brakeDiscStyle) setters.setBrakeDiscStyle(cfg.brakeDiscStyle)
   if (typeof cfg.rideHeightMm === 'number') setters.setRideHeightMm(cfg.rideHeightMm)
   if (typeof cfg.wheelOffsetMm === 'number') setters.setWheelOffsetMm(cfg.wheelOffsetMm)
-  if (cfg.wheelFinish) setters.setWheelFinish(cfg.wheelFinish)
+  if (cfg.wheelFinish) {
+    const resolvedFinish = resolveWheelFinishPreset(cfg.wheelFinish, cfg.rimColor)
+    setters.setWheelFinish(resolvedFinish.id)
+  }
   restoreSavedInteriorColor(cfg, setters)
   if (Array.isArray(cfg.selectedParts)) {
     setters.setSelectedParts(cfg.selectedParts)
@@ -387,7 +376,8 @@ function captureStudioCanvasSnapshot(canvas, studioTheme, carSlug, showTempToast
 }
 
 async function persistOrFallbackBuild({ activeCar, buildParams, finishName, forceNew, setters, showTempToast }) {
-  const { bodyColor, rimColor, glassColor, buildNameInput } = buildParams
+  const { bodyColor, rimColor, glassColor, buildNameInput, wheelFinish, selectedWheel, selectedParts } = buildParams
+  const partsSignature = (selectedParts || []).map(p => p.sku || p.partId || p.id).join(',')
   try {
     const payload = {
       ...buildSaveBuildPayload(activeCar, buildParams, finishName),
@@ -395,7 +385,7 @@ async function persistOrFallbackBuild({ activeCar, buildParams, finishName, forc
     }
     const res = await buildApi.create(payload)
     setters.setSavedBuildData(res)
-    setters.setLastSavedConfig({ carId: activeCar.id, bodyColor, rimColor, glassColor, buildData: res })
+    setters.setLastSavedConfig({ carId: activeCar.id, bodyColor, rimColor, glassColor, wheelFinish, selectedWheel, partsSignature, buildData: res })
     showTempToast(`Build saved successfully! Share Code: ${res.shareCode}`, 4000)
   } catch (err) {
     console.warn('Backend save build failed, using offline fallback:', err)
@@ -410,33 +400,37 @@ async function persistOrFallbackBuild({ activeCar, buildParams, finishName, forc
       createdAt: new Date().toISOString(),
     }
     setters.setSavedBuildData(fallbackBuild)
-    setters.setLastSavedConfig({ carId: activeCar.id, bodyColor, rimColor, glassColor, buildData: fallbackBuild })
+    setters.setLastSavedConfig({ carId: activeCar.id, bodyColor, rimColor, glassColor, wheelFinish, selectedWheel, partsSignature, buildData: fallbackBuild })
     showTempToast(`Build saved! Share Code: ${fallbackCode}`, 4000)
   } finally {
     setters.setSavingBuild(false)
   }
 }
 
-function StudioLoadingScreen() {
+function StudioLoadingScreen({ isDark }) {
   return (
-    <div className="bg-[#0d0d12] text-white h-[calc(100vh-4rem)] flex flex-col items-center justify-center w-full font-sans select-none">
-      <div className="w-14 h-14 rounded-full border-4 border-primary/20 border-t-primary animate-spin mb-4" />
-      <h3 className="text-sm font-bold tracking-widest uppercase text-white/90">Initializing 3D Studio</h3>
-      <p className="text-xs text-white/40 mt-1 font-mono">Loading vehicle 3D models and technical specs...</p>
+    <div className={`h-[calc(100vh-4rem)] flex flex-col items-center justify-center w-full font-sans select-none ${
+      isDark ? 'bg-[#0b0c12] text-white' : 'bg-[#eef1f6] text-slate-900'
+    }`}>
+      <div className="w-14 h-14 rounded-full border-4 border-[#0213B2]/20 border-t-[#0213B2] animate-spin mb-4" />
+      <h3 className={`text-sm font-bold tracking-widest uppercase ${isDark ? 'text-white' : 'text-slate-900'}`}>Initializing 3D Studio</h3>
+      <p className={`text-xs mt-1 font-mono ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Loading vehicle 3D models and technical specs...</p>
     </div>
   )
 }
 
-function StudioErrorScreen({ carError, onRetry }) {
+function StudioErrorScreen({ carError, onRetry, isDark }) {
   return (
-    <div className="bg-[#0d0d12] text-white h-[calc(100vh-4rem)] flex flex-col items-center justify-center w-full font-sans p-6 text-center">
+    <div className={`h-[calc(100vh-4rem)] flex flex-col items-center justify-center w-full font-sans p-6 text-center ${
+      isDark ? 'bg-[#0b0c12] text-white' : 'bg-[#eef1f6] text-slate-900'
+    }`}>
       <span className="material-symbols-outlined text-4xl text-rose-500 mb-3">cloud_off</span>
-      <h3 className="text-base font-bold text-white mb-1">Database Connection Error</h3>
-      <p className="text-xs text-white/60 max-w-md mb-5">{carError}</p>
+      <h3 className={`text-base font-bold mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>Database Connection Error</h3>
+      <p className={`text-xs max-w-md mb-5 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{carError}</p>
       <button
         type="button"
         onClick={onRetry}
-        className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-bold uppercase tracking-wider hover:bg-primary/90 flex items-center gap-2 cursor-pointer"
+        className="px-5 py-2.5 rounded-xl bg-[#0213B2] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#0115BC] flex items-center gap-2 cursor-pointer shadow-md"
       >
         <span className="material-symbols-outlined text-sm">refresh</span>
         <span>Retry Connection</span>
@@ -481,7 +475,7 @@ function toggleSpoilerState(part, setSelectedSpoiler, setSelectedParts) {
   })
 }
 
-function toggleStudioDockPanel(dockId, { shelfOpen, activeDock, autoCamEnabled }, setters) {
+function toggleStudioDockPanel(dockId, { shelfOpen, activeDock, autoCamEnabled, paintZone }, setters, glideCameraTo) {
   setters.setShowModelDrawer(false)
   if (shelfOpen && activeDock === dockId) {
     setters.setShelfOpen(false)
@@ -489,20 +483,26 @@ function toggleStudioDockPanel(dockId, { shelfOpen, activeDock, autoCamEnabled }
   }
   setters.setActiveDock(dockId)
   setters.setShelfOpen(true)
-  if (dockId === 'stance' && autoCamEnabled) {
-    setters.setActiveCameraPreset('Side')
-    setters.setCameraGoalPos([6.2, 1.05, 0.15])
-    setters.setCameraAnimTick(t => t + 1)
+  if (!autoCamEnabled) return
+  if (dockId === 'stance') {
+    glideCameraTo([5.1, 1.0, 0.08], CAMERA_TARGET, 'Side')
+  } else if (dockId === 'paint') {
+    const camCfg = PAINT_ZONE_CAMERA_PRESETS[paintZone] || PAINT_ZONE_CAMERA_PRESETS.body
+    glideCameraTo(camCfg.pos, camCfg.target, camCfg.label)
   }
 }
 
-function selectStudioPartCategory(catId, autoCamEnabled, setters) {
-  setters.setActivePartCategory(catId)
-  const camCfg = catId ? PART_CAMERA_PRESETS[catId] : null
-  if (!autoCamEnabled || !camCfg) return
-  setters.setActiveCameraPreset(camCfg.label)
-  setters.setCameraGoalPos(camCfg.pos)
-  setters.setCameraAnimTick(t => t + 1)
+function selectStudioPartCategory(catId, autoCamEnabled, setActivePartCategory, glideCameraTo) {
+  setActivePartCategory(catId)
+  if (!autoCamEnabled) return
+  if (!catId) {
+    glideCameraTo(DEFAULT_CAMERA_POS, CAMERA_TARGET, 'Front 3/4')
+    return
+  }
+  const camCfg = PART_CAMERA_PRESETS[catId]
+  if (camCfg) {
+    glideCameraTo(camCfg.pos, camCfg.target || CAMERA_TARGET, camCfg.label ?? null)
+  }
 }
 
 function removeConfiguredPart(part, handlers) {
@@ -545,6 +545,7 @@ function copyShareUrlToClipboard(shareCode, setCopiedLink) {
 export default function ConfiguratorPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const { isDark, setTheme } = useTheme()
   const orbitRef = useRef()
   const canvasDomRef = useRef(null)
 
@@ -576,7 +577,7 @@ export default function ConfiguratorPage() {
   const [selectedParts, setSelectedParts] = useState([])
 
   const [selectedWheel, setSelectedWheel] = useState(null)
-  const [wheelFinish, setWheelFinish] = useState('GLOSS_BLACK')
+  const [wheelFinish, setWheelFinish] = useState(() => RIM_COLORS[0].id)
   const [selectedBodykit, setSelectedBodykit] = useState(null)
   const [selectedSpoiler, setSelectedSpoiler] = useState(null)
   const [caliperColor, setCaliperColor] = useState('#DC2626')
@@ -592,14 +593,57 @@ export default function ConfiguratorPage() {
   const [shelfOpen, setShelfOpen] = useState(true)
   const [activePartCategory, setActivePartCategory] = useState(null)
   const [paintZone, setPaintZone] = useState('body')
-  const [studioTheme, setStudioTheme] = useState('DAYLIGHT_STUDIO')
+  const [studioTheme, setStudioTheme] = useState(() => (isDark ? 'DARK_SHOWROOM' : 'DAYLIGHT_STUDIO'))
   const [compareStock, setCompareStock] = useState(false)
   const [autoCamEnabled, setAutoCamEnabled] = useState(true)
-  const [cameraGoalPos, setCameraGoalPos] = useState([4.6, 1.9, 5.5])
+  const [cameraGoalPos, setCameraGoalPos] = useState(DEFAULT_CAMERA_POS)
+  const [cameraGoalTarget, setCameraGoalTarget] = useState(CAMERA_TARGET)
   const [cameraAnimTick, setCameraAnimTick] = useState(0)
   const [showModelDrawer, setShowModelDrawer] = useState(false)
   const [showPartsManifest, setShowPartsManifest] = useState(false)
   const [showSpecsCard, setShowSpecsCard] = useState(false)
+
+  useEffect(() => {
+    setStudioTheme(isDark ? 'DARK_SHOWROOM' : 'DAYLIGHT_STUDIO')
+  }, [isDark])
+
+  const handleStudioThemeChange = useCallback((nextThemeId) => {
+    setStudioTheme(nextThemeId)
+    setTheme(nextThemeId === 'DAYLIGHT_STUDIO' ? 'light' : 'dark')
+  }, [setTheme])
+
+  const glideCameraTo = useCallback((pos, target = CAMERA_TARGET, presetLabel = null) => {
+    setAutoRotate(false)
+    if (orbitRef.current) orbitRef.current.autoRotate = false
+    setActiveCameraPreset(presetLabel)
+    setCameraGoalPos(pos)
+    setCameraGoalTarget(target)
+    setCameraAnimTick(t => t + 1)
+  }, [])
+
+  const handleManualInteraction = useCallback(() => {
+    setAutoRotate(false)
+    setActiveCameraPreset(null)
+    if (orbitRef.current) orbitRef.current.autoRotate = false
+  }, [])
+
+  const handleToggleAutoRotate = useCallback(() => {
+    setAutoRotate(prev => {
+      const next = !prev
+      if (next) {
+        setActiveCameraPreset(null)
+        if (orbitRef.current) {
+          orbitRef.current.target.set(...CAMERA_TARGET)
+          orbitRef.current.autoRotate = true
+          orbitRef.current.update()
+        }
+      } else if (orbitRef.current) {
+        orbitRef.current.autoRotate = false
+        orbitRef.current.update()
+      }
+      return next
+    })
+  }, [])
 
   const showTempToast = useCallback((msg, duration = 2800) => {
     setToastMessage(msg)
@@ -608,7 +652,7 @@ export default function ConfiguratorPage() {
 
   const applyCarDefaults = useCallback((car) => {
     applyCarDefaultsToState(car, {
-      setBodyColor, setBodyFinish, setSelectedBody, setRimColor, setSelectedRim,
+      setBodyColor, setBodyFinish, setSelectedBody, setRimColor, setSelectedRim, setWheelFinish,
       setGlassColor, setSelectedGlass, setInteriorColor, setSelectedInterior,
       setSelectedWheel, setSelectedBodykit, setSelectedSpoiler, setCaliperColor,
       setBrakeDiscStyle, setRideHeightMm, setWheelOffsetMm, setLightsOn,
@@ -618,19 +662,37 @@ export default function ConfiguratorPage() {
 
   const handleSelectWheel = useCallback((part) => {
     applyWheelSelectionState(part, setSelectedWheel, setSelectedParts)
-  }, [])
+    if (!autoCamEnabled) return
+    if (part) glideCameraTo(PART_CAMERA_PRESETS.wheels.pos, PART_CAMERA_PRESETS.wheels.target, null)
+    else glideCameraTo(DEFAULT_CAMERA_POS, CAMERA_TARGET, 'Front 3/4')
+  }, [autoCamEnabled, glideCameraTo])
 
   const handleToggleBodykit = useCallback((part) => {
     toggleBodykitState(part, setSelectedBodykit, setSelectedParts)
-  }, [])
+    if (autoCamEnabled) {
+      glideCameraTo(PART_CAMERA_PRESETS.aero.pos, PART_CAMERA_PRESETS.aero.target, 'Front 3/4')
+    }
+  }, [autoCamEnabled, glideCameraTo])
 
   const handleToggleSpoiler = useCallback((part) => {
     toggleSpoilerState(part, setSelectedSpoiler, setSelectedParts)
-  }, [])
+    if (autoCamEnabled) {
+      glideCameraTo(PART_CAMERA_PRESETS.spoilers.pos, PART_CAMERA_PRESETS.spoilers.target, 'Rear 3/4')
+    }
+  }, [autoCamEnabled, glideCameraTo])
 
   const handleToggleHardware = useCallback((part) => {
     setSelectedParts(prev => toggleHardwareSelectionList(prev, part, setBrakeDiscStyle, setRideHeightMm))
-  }, [])
+    if (!autoCamEnabled || !part) return
+    const text = `${part.sku || ''} ${part.category || ''} ${part.partName || part.name || ''}`
+    if (/akrapov|exhaust/i.test(text)) {
+      glideCameraTo([0.85, 0.56, -3.45], [0, 0.42, -2.05], null)
+    } else if (/brembo|brake/i.test(text)) {
+      glideCameraTo(PART_CAMERA_PRESETS.brakes.pos, PART_CAMERA_PRESETS.brakes.target, null)
+    } else if (/kw-|coilover|suspension/i.test(text)) {
+      glideCameraTo([6.6, 1.15, 0.08], CAMERA_TARGET, 'Side')
+    }
+  }, [autoCamEnabled, glideCameraTo])
 
   const applySavedBuildToState = useCallback((build) => {
     restoreSavedBuildState(build, {
@@ -644,7 +706,7 @@ export default function ConfiguratorPage() {
 
   const fetchCars = useCallback(() => fetchInitialStudioCatalog(searchParams, {
     setLoadingCars, setCarError, setPartsCatalog, setCarList, setSelectedModelId,
-    setBodyColor, setBodyFinish, setSelectedBody, setRimColor, setSelectedRim,
+    setBodyColor, setBodyFinish, setSelectedBody, setRimColor, setSelectedRim, setWheelFinish,
     setGlassColor, setSelectedGlass, setInteriorColor, setSelectedInterior,
     setSelectedWheel, setSelectedBodykit, setSelectedSpoiler, setCaliperColor,
     setBrakeDiscStyle, setRideHeightMm, setWheelOffsetMm, setLightsOn,
@@ -670,27 +732,49 @@ export default function ConfiguratorPage() {
     setActivePartCategory(null)
     setActiveDock('parts')
     setShelfOpen(true)
-  }, [applyCarDefaults])
+    glideCameraTo(DEFAULT_CAMERA_POS, CAMERA_TARGET, 'Front 3/4')
+  }, [applyCarDefaults, glideCameraTo])
 
   const handleBodyColor = useCallback((color) => {
     setSelectedBody(color)
     setBodyColor(color.hex)
-  }, [])
+    if (autoCamEnabled) {
+      glideCameraTo(PAINT_ZONE_CAMERA_PRESETS.body.pos, PAINT_ZONE_CAMERA_PRESETS.body.target, 'Front 3/4')
+    }
+  }, [autoCamEnabled, glideCameraTo])
 
   const handleRimColor = useCallback((color) => {
+    const matchedFinish = resolveWheelFinishPreset(color?.id, color?.hex)
     setSelectedRim(color)
     setRimColor(color.hex)
+    setWheelFinish(matchedFinish.id)
+    if (autoCamEnabled) {
+      glideCameraTo(PAINT_ZONE_CAMERA_PRESETS.rim.pos, PAINT_ZONE_CAMERA_PRESETS.rim.target, null)
+    }
+  }, [autoCamEnabled, glideCameraTo])
+
+  const handleWheelFinishChange = useCallback((presetId) => {
+    const preset = resolveWheelFinishPreset(presetId)
+    setWheelFinish(preset.id)
+    setRimColor(preset.hex)
+    setSelectedRim(preset)
   }, [])
 
   const handleGlassColor = useCallback((color) => {
     setSelectedGlass(color)
     setGlassColor(color.hex)
-  }, [])
+    if (autoCamEnabled) {
+      glideCameraTo(PAINT_ZONE_CAMERA_PRESETS.glass.pos, PAINT_ZONE_CAMERA_PRESETS.glass.target, null)
+    }
+  }, [autoCamEnabled, glideCameraTo])
 
   const handleInteriorColor = useCallback((color) => {
     setSelectedInterior(color)
     setInteriorColor(color.hex)
-  }, [])
+    if (autoCamEnabled) {
+      glideCameraTo(PAINT_ZONE_CAMERA_PRESETS.interior.pos, PAINT_ZONE_CAMERA_PRESETS.interior.target, null)
+    }
+  }, [autoCamEnabled, glideCameraTo])
 
   const handleCustomBodyColor = useCallback((hex) => {
     setBodyColor(hex)
@@ -698,22 +782,25 @@ export default function ConfiguratorPage() {
   }, [])
 
   const handleCameraPreset = useCallback((cam, label) => {
-    if (label) setActiveCameraPreset(label)
-    setCameraGoalPos(cam)
-    setCameraAnimTick(t => t + 1)
-  }, [])
+    glideCameraTo(cam, CAMERA_TARGET, label || null)
+  }, [glideCameraTo])
+
+  const handlePaintZoneChange = useCallback((zoneId) => {
+    setPaintZone(zoneId)
+    if (!autoCamEnabled) return
+    const camCfg = PAINT_ZONE_CAMERA_PRESETS[zoneId]
+    if (camCfg) glideCameraTo(camCfg.pos, camCfg.target, camCfg.label)
+  }, [autoCamEnabled, glideCameraTo])
 
   const handleToggleDock = useCallback((dockId) => {
-    toggleStudioDockPanel(dockId, { shelfOpen, activeDock, autoCamEnabled }, {
-      setShowModelDrawer, setShelfOpen, setActiveDock, setActiveCameraPreset, setCameraGoalPos, setCameraAnimTick,
-    })
-  }, [shelfOpen, activeDock, autoCamEnabled])
+    toggleStudioDockPanel(dockId, { shelfOpen, activeDock, autoCamEnabled, paintZone }, {
+      setShowModelDrawer, setShelfOpen, setActiveDock,
+    }, glideCameraTo)
+  }, [shelfOpen, activeDock, autoCamEnabled, paintZone, glideCameraTo])
 
   const handleSelectPartCategory = useCallback((catId) => {
-    selectStudioPartCategory(catId, autoCamEnabled, {
-      setActivePartCategory, setActiveCameraPreset, setCameraGoalPos, setCameraAnimTick,
-    })
-  }, [autoCamEnabled])
+    selectStudioPartCategory(catId, autoCamEnabled, setActivePartCategory, glideCameraTo)
+  }, [autoCamEnabled, glideCameraTo])
 
   const handleRemovePart = useCallback((part) => {
     removeConfiguredPart(part, {
@@ -724,20 +811,25 @@ export default function ConfiguratorPage() {
   const handleResetAll = useCallback(() => {
     if (!activeCar) return
     applyCarDefaults(activeCar)
+    glideCameraTo(DEFAULT_CAMERA_POS, CAMERA_TARGET, 'Front 3/4')
     showTempToast('Vehicle reset to Factory OEM Stock specification!')
-  }, [activeCar, applyCarDefaults, showTempToast])
+  }, [activeCar, applyCarDefaults, glideCameraTo, showTempToast])
 
   const handleTakeSnapshot = useCallback(() => {
     captureStudioCanvasSnapshot(canvasDomRef.current, studioTheme, activeCar?.slug, showTempToast)
   }, [activeCar, studioTheme, showTempToast])
 
+  const partsSignature = selectedParts.map(p => p.sku || p.partId || p.id).join(',')
   const isCurrentConfigSaved = Boolean(
     activeCar &&
     lastSavedConfig &&
     lastSavedConfig.carId === activeCar.id &&
     lastSavedConfig.bodyColor?.toLowerCase() === bodyColor?.toLowerCase() &&
     lastSavedConfig.rimColor?.toLowerCase() === rimColor?.toLowerCase() &&
-    lastSavedConfig.glassColor?.toLowerCase() === glassColor?.toLowerCase()
+    lastSavedConfig.glassColor?.toLowerCase() === glassColor?.toLowerCase() &&
+    (!lastSavedConfig.wheelFinish || lastSavedConfig.wheelFinish === wheelFinish) &&
+    (lastSavedConfig.selectedWheel ?? null) === (selectedWheel ?? null) &&
+    (!lastSavedConfig.partsSignature || lastSavedConfig.partsSignature === partsSignature)
   )
 
   const handleOpenSaveModal = useCallback(() => {
@@ -775,26 +867,28 @@ export default function ConfiguratorPage() {
     copyShareUrlToClipboard(savedBuildData?.shareCode, setCopiedLink)
   }, [savedBuildData])
 
-  if (loadingCars) return <StudioLoadingScreen />
-  if (carError && carList.length === 0) return <StudioErrorScreen carError={carError} onRetry={() => { void fetchCars() }} />
+  if (loadingCars) return <StudioLoadingScreen isDark={isDark} />
+  if (carError && carList.length === 0) return <StudioErrorScreen carError={carError} onRetry={() => { void fetchCars() }} isDark={isDark} />
 
   if (!activeCar) return null
 
   const themeCfg = STUDIO_THEMES[studioTheme] || STUDIO_THEMES.DAYLIGHT_STUDIO
   const eff = getEffectiveAppearance(compareStock, activeCar, {
     bodyColor, bodyFinish, rimColor, glassColor, interiorColor, caliperColor,
-    brakeDiscStyle, rideHeightMm, wheelOffsetMm, selectedWheel, selectedBodykit, selectedSpoiler,
+    brakeDiscStyle, rideHeightMm, wheelOffsetMm, selectedWheel, wheelFinish, selectedBodykit, selectedSpoiler, selectedParts,
   })
 
   return (
     <div
-      className="text-white antialiased h-[calc(100vh-4rem)] relative w-full overflow-hidden select-none font-sans"
+      className={`antialiased h-[calc(100vh-4rem)] relative w-full overflow-hidden select-none font-sans ${
+        themeCfg.isLight ? 'text-slate-900' : 'text-white'
+      }`}
       style={{ background: themeCfg.bgCss }}
     >
       {!themeCfg.isLight && (
         <div
           className="absolute inset-0 pointer-events-none z-10"
-          style={{ background: 'radial-gradient(ellipse at center, transparent 48%, rgba(0,0,0,0.62) 100%)' }}
+          style={{ background: 'radial-gradient(ellipse at center, transparent 58%, rgba(0,0,0,0.48) 100%)' }}
         />
       )}
 
@@ -806,17 +900,24 @@ export default function ConfiguratorPage() {
       )}
 
       <Canvas
-        camera={{ position: [4.6, 1.9, 5.5], fov: 42 }}
+        camera={{ position: DEFAULT_CAMERA_POS, fov: 42 }}
         shadows
         dpr={[1, 2]}
-        gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: 3, toneMappingExposure: themeCfg.isLight ? 1.02 : 1.2 }}
+        gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: 3, toneMappingExposure: themeCfg.isLight ? 1.04 : 1.38 }}
         onCreated={({ gl }) => { canvasDomRef.current = gl.domElement }}
         style={{ background: 'transparent' }}
       >
         <StudioEnvironment theme={studioTheme} />
         <StudioLights theme={studioTheme} />
         <AnimatedGrid theme={studioTheme} />
-        <SmoothCameraRig targetPos={cameraGoalPos} targetLookAt={CAMERA_TARGET} animTick={cameraAnimTick} orbitRef={orbitRef} />
+        <SmoothCameraRig
+          targetPos={cameraGoalPos}
+          targetLookAt={cameraGoalTarget}
+          animTick={cameraAnimTick}
+          orbitRef={orbitRef}
+          autoRotate={autoRotate}
+          onManualInteraction={handleManualInteraction}
+        />
 
         <Suspense fallback={<CarLoadingFallback />}>
           <VehicleModel3D
@@ -834,20 +935,23 @@ export default function ConfiguratorPage() {
             wheelOffsetMm={eff.wheelOffsetMm}
             lightsOn={lightsOn}
             selectedWheel={eff.selectedWheel}
-            wheelFinish={wheelFinish}
+            wheelFinish={eff.wheelFinish}
             selectedBodykit={eff.selectedBodykit}
             selectedSpoiler={eff.selectedSpoiler}
+            selectedParts={eff.selectedParts}
           />
           <ShowroomFloor theme={studioTheme} />
         </Suspense>
 
         <OrbitControls
           ref={orbitRef}
+          makeDefault
           enablePan={true}
           enableZoom={true}
-          minDistance={2.5}
+          minDistance={1.25}
           maxDistance={14}
-          maxPolarAngle={Math.PI / 2.05}
+          minPolarAngle={0.02}
+          maxPolarAngle={Math.PI / 2 - 0.04}
           target={CAMERA_TARGET}
           autoRotate={autoRotate}
           autoRotateSpeed={1.2}
@@ -888,7 +992,7 @@ export default function ConfiguratorPage() {
         lightsOn={lightsOn}
         onToggleLights={() => setLightsOn(v => !v)}
         autoRotate={autoRotate}
-        onToggleAutoRotate={() => setAutoRotate(v => !v)}
+        onToggleAutoRotate={handleToggleAutoRotate}
         onTakeSnapshot={handleTakeSnapshot}
         onResetAll={handleResetAll}
         showModelDrawer={showModelDrawer}
@@ -911,6 +1015,7 @@ export default function ConfiguratorPage() {
         onSelectPreset={handleCameraPreset}
         activePreset={activeCameraPreset}
         bottomOffsetClass={shelfOpen ? 'bottom-[152px]' : 'bottom-4'}
+        isLightTheme={themeCfg.isLight}
       />
 
       <StudioBottomShelf
@@ -920,8 +1025,9 @@ export default function ConfiguratorPage() {
         activePartCategory={activePartCategory}
         onSelectPartCategory={handleSelectPartCategory}
         activeCar={activeCar}
+        isLightTheme={themeCfg.isLight}
         paintZone={paintZone}
-        onPaintZoneChange={setPaintZone}
+        onPaintZoneChange={handlePaintZoneChange}
         bodyColors={BODY_COLORS}
         rimColors={RIM_COLORS}
         interiorColors={INTERIOR_COLORS}
@@ -948,7 +1054,7 @@ export default function ConfiguratorPage() {
         selectedBodykit={selectedBodykit}
         selectedSpoiler={selectedSpoiler}
         onSelectWheel={handleSelectWheel}
-        onWheelFinishChange={setWheelFinish}
+        onWheelFinishChange={handleWheelFinishChange}
         onToggleBodykit={handleToggleBodykit}
         onToggleSpoiler={handleToggleSpoiler}
         onToggleHardware={handleToggleHardware}
@@ -961,17 +1067,18 @@ export default function ConfiguratorPage() {
         wheelOffsetMm={wheelOffsetMm}
         onWheelOffsetChange={setWheelOffsetMm}
         studioTheme={studioTheme}
-        onStudioThemeChange={setStudioTheme}
+        onStudioThemeChange={handleStudioThemeChange}
         lightsOn={lightsOn}
         onToggleLights={() => setLightsOn(v => !v)}
         autoRotate={autoRotate}
-        onToggleAutoRotate={() => setAutoRotate(v => !v)}
+        onToggleAutoRotate={handleToggleAutoRotate}
         autoCamEnabled={autoCamEnabled}
         onToggleAutoCam={() => setAutoCamEnabled(v => !v)}
       />
 
       <SaveBuildModal
         isOpen={showSaveModal}
+        isLightTheme={themeCfg.isLight}
         onClose={() => setShowSaveModal(false)}
         activeCar={activeCar}
         savedBuildData={savedBuildData}
@@ -997,8 +1104,15 @@ export default function ConfiguratorPage() {
       />
 
       {toastMessage && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#10121c]/95 border border-[#6091C3]/50 text-white text-xs font-bold shadow-2xl backdrop-blur-md flex items-center gap-2">
-          <span className="material-symbols-outlined text-[#6091C3] text-base">check_circle</span>
+        <div
+          data-preserve-white={themeCfg.isLight ? 'true' : undefined}
+          className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full border text-xs font-bold shadow-2xl backdrop-blur-md flex items-center gap-2 ${
+            themeCfg.isLight
+              ? 'bg-white/95 border-slate-300 text-slate-900'
+              : 'bg-[#10121c]/95 border-[#6091C3]/50 text-white'
+          }`}
+        >
+          <span className={`material-symbols-outlined text-base ${themeCfg.isLight ? 'text-[#0213B2]' : 'text-[#6091C3]'}`}>check_circle</span>
           <span>{toastMessage}</span>
         </div>
       )}

@@ -4,6 +4,7 @@ import {
   RIM_COLORS,
   GLASS_COLORS,
   INTERIOR_COLORS,
+  resolveWheelFinishPreset,
 } from '../constants/configuratorPresets'
 
 /**
@@ -26,7 +27,7 @@ export function useBuildConfig({ glideCameraTo, setAutoRotate }) {
 
   // 3D Physical Customization States
   const [selectedWheel,   setSelectedWheel]   = useState(null)
-  const [wheelFinish,     setWheelFinish]     = useState('GLOSS_BLACK')
+  const [wheelFinish,     setWheelFinish]     = useState(() => RIM_COLORS[0].id)
   const [selectedBodykit, setSelectedBodykit] = useState(null)
   const [selectedSpoiler, setSelectedSpoiler] = useState(null)
 
@@ -35,16 +36,26 @@ export function useBuildConfig({ glideCameraTo, setAutoRotate }) {
     setAutoRotate(false)
     setSelectedBody(color)
     setBodyColor(color.hex)
-    glideCameraTo([4.6, 1.9, 5.5], [0, 0.45, 0], '3/4 Front')
+    glideCameraTo([3.6, 1.5, 4.3], [0, 0.45, 0], '3/4 Front')
   }, [glideCameraTo, setAutoRotate])
 
   const handleRimColor = useCallback((color) => {
+    const matched = resolveWheelFinishPreset(color?.id, color?.hex)
     setAutoRotate(false)
     setSelectedRim(color)
     setRimColor(color.hex)
+    setWheelFinish(matched.id)
     // Close-up on front-left wheel dish, rim finish, and brake caliper
     glideCameraTo([2.15, 0.58, 2.05], [0.92, 0.36, 1.18], null)
   }, [glideCameraTo, setAutoRotate])
+
+  const handleWheelFinishChange = useCallback((presetId) => {
+    const preset = resolveWheelFinishPreset(presetId)
+    setAutoRotate(false)
+    setWheelFinish(preset.id)
+    setRimColor(preset.hex)
+    setSelectedRim(preset)
+  }, [setAutoRotate])
 
   const handleGlassColor = useCallback((color) => {
     setAutoRotate(false)
@@ -65,7 +76,7 @@ export function useBuildConfig({ glideCameraTo, setAutoRotate }) {
     setAutoRotate(false)
     setBodyColor(hex)
     setSelectedBody({ hex, name: 'Custom', finish: 'Custom' })
-    glideCameraTo([4.6, 1.9, 5.5], [0, 0.45, 0], '3/4 Front')
+    glideCameraTo([3.6, 1.5, 4.3], [0, 0.45, 0], '3/4 Front')
   }, [glideCameraTo, setAutoRotate])
 
   // Mutually exclusive wheel and toggleable aero/spoiler handlers with dedicated part-focus camera glide
@@ -74,7 +85,7 @@ export function useBuildConfig({ glideCameraTo, setAutoRotate }) {
     if (!part) {
       setSelectedWheel(null)
       setSelectedParts(prev => prev.filter(p => !p.category?.toLowerCase().includes('wheel') && !p.sku?.includes('WORK') && !p.sku?.includes('NOV') && !p.sku?.includes('BBS') && !p.sku?.includes('RAYS')))
-      glideCameraTo([4.6, 1.9, 5.5], [0, 0.45, 0], '3/4 Front')
+      glideCameraTo([3.6, 1.5, 4.3], [0, 0.45, 0], '3/4 Front')
     } else {
       const sku = part.sku || 'WORK-VSXX-19-F458'
       setSelectedWheel(sku)
@@ -170,11 +181,13 @@ export function useBuildConfig({ glideCameraTo, setAutoRotate }) {
     const defBody = car.defaultBodyColor || car.defaultBody || '#CC0000'
     const defRim = car.defaultRimColor || car.defaultRim || '#CCCCCC'
     const defGlass = GLASS_COLORS[0].hex
+    const matchedRim = resolveWheelFinishPreset(null, defRim)
     setBodyColor(defBody)
     setRimColor(defRim)
     setGlassColor(defGlass)
     setSelectedBody(BODY_COLORS.find(c => c.hex.toLowerCase() === defBody.toLowerCase()) || { hex: defBody, name: 'OEM Color', finish: 'OEM' })
-    setSelectedRim(RIM_COLORS.find(c => c.hex.toLowerCase() === defRim.toLowerCase()) || { hex: defRim, name: 'OEM Rim' })
+    setSelectedRim(matchedRim)
+    setWheelFinish(matchedRim.id)
     setSelectedGlass(GLASS_COLORS[0])
     setInteriorColor(INTERIOR_COLORS[0].hex)
     setSelectedInterior(INTERIOR_COLORS[0])
@@ -207,6 +220,7 @@ export function useBuildConfig({ glideCameraTo, setAutoRotate }) {
     setSelectedWheel,
     wheelFinish,
     setWheelFinish,
+    handleWheelFinishChange,
     selectedBodykit,
     setSelectedBodykit,
     selectedSpoiler,

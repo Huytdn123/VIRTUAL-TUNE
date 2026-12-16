@@ -19,16 +19,46 @@ export const BODY_COLORS = [
   { hex: '#0A1A6E', name: 'Blu Tour de France', finish: 'Metallic' },
 ]
 
-// Rim finish: material-based color swap on rim meshes of the native model
-export const RIM_COLORS = [
-  { hex: '#CCCCCC', name: 'Argento (Silver)' },
-  { hex: '#1A1A1A', name: 'Nero Lucido (Gloss Black)' },
-  { hex: '#B87A2A', name: 'Oro Spazzolato (Brushed Gold)' },
-  { hex: '#4A4A4A', name: 'Grigio Antracite (Anthracite)' },
-  { hex: '#2D2D2D', name: 'Gunmetal Dark' },
-  { hex: '#8C6A3A', name: 'Bronze Satin' },
-  { hex: '#5C5C5C', name: 'Titanium Matte' },
-]
+// Unified Wheel & Rim Finish Presets (single source of truth across Paint Studio, Wheel Selector & 3D Engine)
+export const WHEEL_FINISH_PRESETS = {
+  ARGENTO_SILVER:   { id: 'ARGENTO_SILVER',   hex: '#CCCCCC', name: 'Argento (Silver)',              metalness: 0.90, roughness: 0.22 },
+  NERO_LUCIDO:      { id: 'NERO_LUCIDO',      hex: '#1A1A1A', name: 'Nero Lucido (Gloss Black)',     metalness: 0.85, roughness: 0.14 },
+  ORO_SPAZZOLATO:   { id: 'ORO_SPAZZOLATO',   hex: '#B87A2A', name: 'Oro Spazzolato (Brushed Gold)', metalness: 0.86, roughness: 0.24 },
+  GRIGIO_ANTRACITE: { id: 'GRIGIO_ANTRACITE', hex: '#4A4A4A', name: 'Grigio Antracite (Anthracite)', metalness: 0.84, roughness: 0.28 },
+  GUNMETAL_DARK:    { id: 'GUNMETAL_DARK',    hex: '#2D2D2D', name: 'Gunmetal Dark',                 metalness: 0.78, roughness: 0.36 },
+  BRONZE_SATIN:     { id: 'BRONZE_SATIN',     hex: '#8C6A3A', name: 'Bronze Satin',                  metalness: 0.68, roughness: 0.40 },
+  TITANIUM_MATTE:   { id: 'TITANIUM_MATTE',   hex: '#5C5C5C', name: 'Titanium Matte',                metalness: 0.60, roughness: 0.50 },
+}
+
+export const RIM_COLORS = Object.values(WHEEL_FINISH_PRESETS)
+
+const LEGACY_WHEEL_FINISH_ALIASES = {
+  SILVER: 'ARGENTO_SILVER',
+  GLOSS_BLACK: 'NERO_LUCIDO',
+  SATIN_BLACK: 'GUNMETAL_DARK',
+  GUNMETAL: 'GRIGIO_ANTRACITE',
+}
+
+export function resolveWheelFinishPreset(wheelFinish, rimColorHex) {
+  if (wheelFinish && wheelFinish !== 'CUSTOM') {
+    const normalizedId = LEGACY_WHEEL_FINISH_ALIASES[wheelFinish] || wheelFinish
+    if (WHEEL_FINISH_PRESETS[normalizedId]) {
+      return WHEEL_FINISH_PRESETS[normalizedId]
+    }
+  }
+  if (rimColorHex) {
+    const byHex = RIM_COLORS.find((c) => c.hex.toLowerCase() === rimColorHex.toLowerCase())
+    if (byHex) return byHex
+    return {
+      id: 'CUSTOM',
+      hex: rimColorHex,
+      name: 'Custom Rim Finish',
+      metalness: 0.82,
+      roughness: 0.26,
+    }
+  }
+  return WHEEL_FINISH_PRESETS.ARGENTO_SILVER
+}
 
 // Automotive Glass: realistic tint tones (preventing blowout/reflection corruption)
 export const GLASS_COLORS = [

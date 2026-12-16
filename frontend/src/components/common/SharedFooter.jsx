@@ -37,7 +37,7 @@ export default function SharedFooter() {
             </p>
             <ul className="space-y-2.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
               <li><Link to="/configurator" className="hover:text-[#0213B2] dark:hover:text-[#60A5FA] transition-colors">3D CAD Configurator</Link></li>
-              <li><Link to="/sales" className="hover:text-[#0213B2] dark:hover:text-[#60A5FA] transition-colors">Showroom Sales</Link></li>
+              <li><Link to="/cars" className="hover:text-[#0213B2] dark:hover:text-[#60A5FA] transition-colors">Vehicle Catalog</Link></li>
               <li><Link to="/account" className="hover:text-[#0213B2] dark:hover:text-[#60A5FA] transition-colors">Saved Build Gallery</Link></li>
             </ul>
           </div>

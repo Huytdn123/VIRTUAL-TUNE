@@ -71,8 +71,10 @@ export default function WheelSelector({
   }
 
   const extraWheels = partsCatalog.filter(
-    p => p.sku !== 'WORK-VSXX-19-F458' &&
-         (p.category?.toLowerCase().includes('wheel') || p.sku?.includes('FIR') || p.sku?.includes('TE37') || p.sku?.includes('CHR'))
+    p =>
+      p.sku !== 'WORK-VSXX-19-F458' &&
+      (isF30 ? p.sku !== 'BBS-FIR-992-TITAN' : p.sku !== 'BBS-CHR-F30-5X120') &&
+      (p.category?.toLowerCase().includes('wheel') || p.sku?.includes('FIR') || p.sku?.includes('TE37') || p.sku?.includes('CHR'))
   )
 
   // Prioritize F30 5x120 direct-fit wheels at the top when configuring BMW 320i F30
@@ -148,11 +150,7 @@ export default function WheelSelector({
           }`}
         >
           <div className="w-[72px] h-[72px] rounded-lg bg-black/50 border border-white/10 p-1 flex items-center justify-center shrink-0 overflow-hidden">
-            <img
-              src="/images/bbs-fi-r-wheel.jpg"
-              alt={oemTitle}
-              className="w-full h-full object-contain"
-            />
+            <span className="material-symbols-outlined text-3xl text-white/55">motion_photos_on</span>
           </div>
 
           <div className="flex-1 min-w-0">

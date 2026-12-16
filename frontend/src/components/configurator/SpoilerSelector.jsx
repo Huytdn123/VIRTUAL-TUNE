@@ -9,7 +9,7 @@ function getWingImageUrl(wing) {
   if (wing.imageUrl) return wing.imageUrl
   return wing.sku === 'GEN-GTWING-F458'
     ? '/images/carbon-gt-wing.jpg'
-    : '/images/vorsteiner-carbon-aero.jpg'
+    : '/images/gt3-carbon-wing.jpg'
 }
 
 function getWingPriceUsd(wing) {

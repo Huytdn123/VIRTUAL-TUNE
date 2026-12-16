@@ -320,7 +320,7 @@ public class DataInitializer implements CommandLineRunner {
                 new Part(null, SKU_AKR_TITAN, "Akrapovič Evolution Line Titanium Exhaust System", "Exhaust Systems", "Akrapovič", "Full Titanium construction • Bluetooth active flap control • -11.4 kg weight savings", 185000000L, 3, STATUS_PASS, "/images/akrapovic-evolution-line.jpg", "Porsche 992 GT3 / GT3 RS, Carrera S", new BigDecimal("4.95"), "SIGNATURE SOUND"),
                 new Part(null, SKU_KW_V4, "KW Suspensions V4 Clubsport 3-Way Coilover Kit", "Coilovers & Shocks", "KW Automotive", "16-click rebound & independent high/low speed compression • Uniball camber plates", 123000000L, 4, STATUS_PASS, "/images/kw-v4-clubsport.jpg", "BMW M4, Porsche 911 GT3, McLaren 720S", new BigDecimal("4.85"), "TRACK READY"),
                 new Part(null, SKU_BREMBO_GT, "Brembo GT-S 6-Piston Big Brake Kit 380x34mm", "Brake Systems", "Brembo Racing", "Radial monoblock caliper • 2-piece Type 3 slotted disc • 800°C thermal endurance", 96250000L, 5, STATUS_PASS, "/images/brembo-gt-brake-kit.jpg", "Porsche GT3, Ferrari 458, Nissan GT-R", new BigDecimal("4.98"), "RACING SPEC"),
-                new Part(null, SKU_VORSTEINER, "Vorsteiner Aero Carbon Wing & Rear Diffuser Package", CAT_CARBON_AERO, "Vorsteiner USA", "Pre-preg 2x2 weave vacuum autoclave carbon • Aerodynamic downforce profile", 145000000L, 2, STATUS_PASS, "/images/vorsteiner-carbon-aero.jpg", "Porsche 911 GT3 (992), McLaren 720S", new BigDecimal("4.90"), "ULTRA LIGHTWEIGHT")
+                new Part(null, SKU_VORSTEINER, "Vorsteiner Aero Carbon Wing & Rear Diffuser Package", CAT_CARBON_AERO, "Vorsteiner USA", "Pre-preg 2x2 weave vacuum autoclave carbon • Aerodynamic downforce profile", 145000000L, 2, STATUS_PASS, "/images/gt3-carbon-wing.jpg", "Porsche 911 GT3 (992), McLaren 720S", new BigDecimal("4.90"), "ULTRA LIGHTWEIGHT")
         ));
     }
 
@@ -366,7 +366,7 @@ public class DataInitializer implements CommandLineRunner {
                 new Part(null, SKU_AKR_TITAN, "Akrapovič Evolution Line Titanium Exhaust System", "Exhaust Systems", "Akrapovič", "Full Titanium construction • Bluetooth active flap control • -11.4 kg weight savings", 185000000L, 3, STATUS_PASS, "/images/akrapovic-evolution-line.jpg", "Porsche 992 GT3 / GT3 RS, Carrera S", new BigDecimal("4.95"), "SIGNATURE SOUND"),
                 new Part(null, SKU_KW_V4, "KW Suspensions V4 Clubsport 3-Way Coilover Kit", "Coilovers & Shocks", "KW Automotive", "16-click rebound & independent high/low speed compression • Uniball camber plates", 123000000L, 4, STATUS_PASS, "/images/kw-v4-clubsport.jpg", "BMW M4, Porsche 911 GT3, McLaren 720S", new BigDecimal("4.85"), "TRACK READY"),
                 new Part(null, SKU_BREMBO_GT, "Brembo GT-S 6-Piston Big Brake Kit 380x34mm", "Brake Systems", "Brembo Racing", "Radial monoblock caliper • 2-piece Type 3 slotted disc • 800°C thermal endurance", 96250000L, 5, STATUS_PASS, "/images/brembo-gt-brake-kit.jpg", "Porsche GT3, Ferrari 458, Nissan GT-R, BMW 320i Sedan (F30)", new BigDecimal("4.98"), "RACING SPEC"),
-                new Part(null, SKU_VORSTEINER, "Vorsteiner Aero Carbon Wing & Rear Diffuser Package", CAT_CARBON_AERO, "Vorsteiner USA", "Pre-preg 2x2 weave vacuum autoclave carbon • Aerodynamic downforce profile", 145000000L, 2, STATUS_PASS, "/images/vorsteiner-carbon-aero.jpg", "Porsche 911 GT3 (992), McLaren 720S", new BigDecimal("4.90"), "ULTRA LIGHTWEIGHT"),
+                new Part(null, SKU_VORSTEINER, "Vorsteiner Aero Carbon Wing & Rear Diffuser Package", CAT_CARBON_AERO, "Vorsteiner USA", "Pre-preg 2x2 weave vacuum autoclave carbon • Aerodynamic downforce profile", 145000000L, 2, STATUS_PASS, "/images/gt3-carbon-wing.jpg", "Porsche 911 GT3 (992), McLaren 720S", new BigDecimal("4.90"), "ULTRA LIGHTWEIGHT"),
                 new Part(null, SKU_BBS_CHR, "BBS CH-R 19\" Forged Flow-Formed Wheel Set (5x120)", CAT_WHEELS_RIMS, BRAND_BBS_GERMANY, "Flow-formed motorsport alloy • PCD 5x120 / ET35 / CB 72.6mm • Direct F30 fitment", 118000000L, 6, STATUS_PASS, IMG_BBS_FIR, "BMW 320i Sedan (F30), BMW 3 Series F30", new BigDecimal("4.94"), "F30 DIRECT FIT"),
                 new Part(null, SKU_MP_DUCKTAIL, "BMW M-Performance Carbon Trunk Lip Spoiler (F30)", CAT_REAR_SPOILERS, BRAND_BMW_MP, "Pre-preg 2x2 dry carbon fiber trunk lip • OEM F30 decklid contour • Zero drilling", 28500000L, 7, STATUS_PASS, IMG_CARBON_AERO, "BMW 320i Sedan (F30), BMW 3 Series F30", new BigDecimal("4.91"), "OEM+ CARBON")
         );
@@ -426,7 +426,7 @@ public class DataInitializer implements CommandLineRunner {
                 p.setMinWheelDiameterInch(WHEEL_DIAM_19);
             }
             case SKU_BBS_CHR -> {
-                p.setAssetUrl("/models/parts/ferrari-458/wheels/work-vs-xx.glb");
+                p.setAssetUrl("/models/parts/ferrari-458/wheels/bbs-lm.glb");
                 p.setMaterial("Flow-Formed Motorsport Alloy");
                 p.setBoltPattern("5x120");
                 p.setWheelDiameterInch(WHEEL_DIAM_19);
@@ -530,28 +530,6 @@ public class DataInitializer implements CommandLineRunner {
                 "/models/mclaren.glb",
                 STATUS_READY_FOR_3D,
                 "{\"performance\":[{\"label\":\"Engine\",\"value\":\"4.0L Twin-Turbo V8 M840T\"},{\"label\":\"Power\",\"value\":\"720 hp @ 7,500 rpm\"},{\"label\":\"Torque\",\"value\":\"568 lb-ft @ 5,500 rpm\"},{\"label\":\"0–100 km/h\",\"value\":\"2.8 seconds\"},{\"label\":\"Top Speed\",\"value\":\"341 km/h\"},{\"label\":\"Transmission\",\"value\":\"7-speed SSG Dual Clutch\"},{\"label\":\"Weight\",\"value\":\"1,332 kg\"}],\"aerodynamics\":[{\"label\":\"Downforce\",\"value\":\"1,000+ kg @ 250 km/h\"},{\"label\":\"Active Wing\",\"value\":\"Integrated Active Airbrake\"},{\"label\":\"Front\",\"value\":\"Carbon MonoCell II Front Sub\"},{\"label\":\"Cd\",\"value\":\"0.32\"},{\"label\":\"Cl\",\"value\":\"-0.46\"}],\"suspension\":[{\"label\":\"Front\",\"value\":\"Proactive Chassis Control II\"},{\"label\":\"Rear\",\"value\":\"Wishbone Hydraulic Interconnect\"},{\"label\":\"Dampers\",\"value\":\"3-Stage Variable PCC II\"},{\"label\":\"Springs\",\"value\":\"High-Performance GTR Race\"}]}"
-            ),
-            new Car(
-                null,
-                "nissan-gtr",
-                "Nissan",
-                "GT-R Nismo (R35)",
-                "2020–2024",
-                "Supercar AWD",
-                "3.8L TT V6 · 600hp · 0-100: 2.7s",
-                PCD_5X114_3,
-                WHEEL_DIAM_20,
-                1725,
-                600,
-                215000L,
-                "Tochigi, Kanto, Japan",
-                "#E60012",
-                "#E60012",
-                COLOR_DARK,
-                COLOR_DARK,
-                "/models/nissan_gtr.glb",
-                STATUS_READY_FOR_3D,
-                "{\"performance\":[{\"label\":\"Engine\",\"value\":\"3.8L Twin-Turbo V6 VR38DETT\"},{\"label\":\"Power\",\"value\":\"600 hp @ 6,800 rpm\"},{\"label\":\"Torque\",\"value\":\"481 lb-ft @ 3,600–5,600 rpm\"},{\"label\":\"0–100 km/h\",\"value\":\"2.7 seconds\"},{\"label\":\"Top Speed\",\"value\":\"330 km/h\"},{\"label\":\"Transmission\",\"value\":\"6-speed Dual Clutch ATTESA E-TS AWD\"},{\"label\":\"Weight\",\"value\":\"1,725 kg\"}],\"aerodynamics\":[{\"label\":\"Downforce\",\"value\":\"100 kg @ 300 km/h\"},{\"label\":\"Rear Wing\",\"value\":\"Dry Carbon Fiber High Downforce\"},{\"label\":\"Front Fenders\",\"value\":\"Carbon Louvers GT3 Style\"},{\"label\":\"Cd\",\"value\":\"0.26\"},{\"label\":\"Cl\",\"value\":\"-0.30\"}],\"suspension\":[{\"label\":\"Front\",\"value\":\"Double Wishbone Aluminum\"},{\"label\":\"Rear\",\"value\":\"Multi-link High-Rigidity\"},{\"label\":\"Dampers\",\"value\":\"Bilstein DampTronic Custom Tuned\"},{\"label\":\"Springs\",\"value\":\"Nismo Competition Spec\"}]}"
             ),
             new Car(
                 null,
