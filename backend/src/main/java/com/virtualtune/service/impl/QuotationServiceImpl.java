@@ -13,14 +13,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 @Service
 @Transactional
 public class QuotationServiceImpl implements QuotationService {
+
+    private static final long DEFAULT_BASELINE_PARTS_VND = 345000000L;
+    private static final long DEFAULT_LABOR_FEE_VND = 15000000L;
+    private static final String DEFAULT_GARAGE_NAME = "AutoTune Saigon Performance Hub";
+    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final QuotationRepository quotationRepository;
     private final UserRepository userRepository;
@@ -48,28 +53,9 @@ public class QuotationServiceImpl implements QuotationService {
         User customer = userRepository.findById(principal.getUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + principal.getUserId()));
 
-        CarBuild carBuild = null;
-        String carModel = request.getCarModel();
-
-        if (request.getShareCode() != null && !request.getShareCode().trim().isEmpty()) {
-            Optional<CarBuild> buildOpt = carBuildRepository.findByShareCode(request.getShareCode().trim());
-            if (buildOpt.isPresent()) {
-                carBuild = buildOpt.get();
-                if (carModel == null || carModel.trim().isEmpty()) {
-                    carModel = carBuild.getCar().getBrand() + " " + carBuild.getCar().getModel();
-                }
-            }
-        }
-
-        if (carModel == null || carModel.trim().isEmpty()) {
-            carModel = "Custom Supercar Staging";
-        }
-
-        Garage garage = customer.getGarage();
-        if (garage == null) {
-            garage = garageRepository.findAll().stream().findFirst().orElse(null);
-        }
-        String garageName = garage != null ? garage.getGarageName() : "AutoTune Saigon Performance Hub";
+        CarBuild carBuild = resolveCarBuild(request.getShareCode());
+        String carModel = resolveCarModelName(request.getCarModel(), carBuild);
+        Garage garage = resolveGarage(customer);
 
         Quotation quotation = new Quotation();
         quotation.setCustomer(customer);
@@ -78,117 +64,34 @@ public class QuotationServiceImpl implements QuotationService {
         quotation.setCustomerName(request.getCustomerName() != null ? request.getCustomerName() : customer.getFullName());
         quotation.setCustomerPhone(request.getCustomerPhone() != null ? request.getCustomerPhone() : customer.getPhone());
         quotation.setGarage(garage);
-        quotation.setGarageName(garageName);
+        quotation.setGarageName(garage != null ? garage.getGarageName() : DEFAULT_GARAGE_NAME);
         quotation.setNotes(request.getNotes());
         quotation.setStatus("SENT");
         quotation.setLegalStatus("PASS");
+        quotation.setQuotationNumber("VT-QTE-2026-" + String.format("%03d", quotationRepository.count() + 101));
 
-        long quoteSeq = quotationRepository.count() + 101;
-        quotation.setQuotationNumber("VT-QTE-2026-" + String.format("%03d", quoteSeq));
-
-        // Process Parts & Items
-        long partsTotal = 0L;
         List<QuotationItem> items = new ArrayList<>();
-
-        if (request.getItems() != null && !request.getItems().isEmpty()) {
-            for (CreateQuotationRequest.QuotationItemDto itemDto : request.getItems()) {
-                QuotationItem item = new QuotationItem();
-                item.setQuotation(quotation);
-                item.setPartName(itemDto.getPartName() != null ? itemDto.getPartName() : "Performance Component");
-                item.setPartSku(itemDto.getPartSku());
-                item.setCategory(itemDto.getCategory() != null ? itemDto.getCategory() : "Component");
-                item.setQuantity(itemDto.getQuantity() != null ? itemDto.getQuantity() : 1);
-                item.setUnitPriceVnd(itemDto.getUnitPriceVnd() != null ? itemDto.getUnitPriceVnd() : 0L);
-                item.setTotalPriceVnd(item.getUnitPriceVnd() * item.getQuantity());
-
-                if (itemDto.getPartId() != null) {
-                    partRepository.findById(itemDto.getPartId()).ifPresent(item::setPart);
-                }
-
-                items.add(item);
-                partsTotal += item.getTotalPriceVnd();
-            }
-        } else if (request.getPartIds() != null && !request.getPartIds().isEmpty()) {
-            List<Part> parts = partRepository.findAllById(request.getPartIds());
-            for (Part part : parts) {
-                QuotationItem item = new QuotationItem();
-                item.setQuotation(quotation);
-                item.setPart(part);
-                item.setPartName(part.getPartName());
-                item.setPartSku(part.getSku());
-                item.setCategory(part.getCategory());
-                item.setQuantity(1);
-                item.setUnitPriceVnd(part.getPriceVnd() != null ? part.getPriceVnd() : 0L);
-                item.setTotalPriceVnd(item.getUnitPriceVnd());
-
-                items.add(item);
-                partsTotal += item.getTotalPriceVnd();
-            }
-        } else if (carBuild != null && carBuild.getTotalEstimatedCost() != null && carBuild.getTotalEstimatedCost() > 0) {
-            partsTotal = carBuild.getTotalEstimatedCost();
-            QuotationItem item = new QuotationItem();
-            item.setQuotation(quotation);
-            item.setPartName(carBuild.getBuildName() + " Parts Package");
-            item.setPartSku("BUILD-" + carBuild.getShareCode());
-            item.setCategory("Package");
-            item.setQuantity(1);
-            item.setUnitPriceVnd(partsTotal);
-            item.setTotalPriceVnd(partsTotal);
-            items.add(item);
-        } else {
-            // Default baseline configuration package
-            partsTotal = 345000000L;
-            QuotationItem item = new QuotationItem();
-            item.setQuotation(quotation);
-            item.setPartName("OEM Performance Spec Package");
-            item.setPartSku("VT-OEM-SPEC");
-            item.setCategory("Package");
-            item.setQuantity(1);
-            item.setUnitPriceVnd(partsTotal);
-            item.setTotalPriceVnd(partsTotal);
-            items.add(item);
-        }
+        long partsTotal = populateQuotationItems(request, quotation, carBuild, items);
+        long labor = request.getLaborFee() != null ? request.getLaborFee() : DEFAULT_LABOR_FEE_VND;
+        long discount = request.getDiscountAmount() != null ? request.getDiscountAmount() : 0L;
+        long tax = request.getTaxAmount() != null ? request.getTaxAmount() : 0L;
 
         quotation.setPartsTotal(partsTotal);
-        quotation.setLaborTotal(request.getLaborFee() != null ? request.getLaborFee() : 15000000L);
-        quotation.setDiscountAmount(request.getDiscountAmount() != null ? request.getDiscountAmount() : 0L);
-        quotation.setTaxAmount(request.getTaxAmount() != null ? request.getTaxAmount() : 0L);
-        quotation.setFinalTotal(Math.max(0L, quotation.getPartsTotal() + quotation.getLaborTotal() - quotation.getDiscountAmount() + quotation.getTaxAmount()));
+        quotation.setLaborTotal(labor);
+        quotation.setDiscountAmount(discount);
+        quotation.setTaxAmount(tax);
+        quotation.setFinalTotal(Math.max(0L, partsTotal + labor - discount + tax));
         quotation.setItems(items);
 
-        Quotation saved = quotationRepository.save(quotation);
-        return mapToResponse(saved);
+        return mapToResponse(quotationRepository.save(quotation));
     }
 
     @Override
     public QuotationResponse calculateEstimate(CreateQuotationRequest request, UserPrincipal principal) {
-        long partsTotal = 0L;
-        if (request.getItems() != null && !request.getItems().isEmpty()) {
-            for (CreateQuotationRequest.QuotationItemDto itemDto : request.getItems()) {
-                long unitPrice = itemDto.getUnitPriceVnd() != null ? itemDto.getUnitPriceVnd() : 0L;
-                int qty = itemDto.getQuantity() != null ? itemDto.getQuantity() : 1;
-                partsTotal += (unitPrice * qty);
-            }
-        } else if (request.getPartIds() != null && !request.getPartIds().isEmpty()) {
-            List<Part> parts = partRepository.findAllById(request.getPartIds());
-            for (Part part : parts) {
-                partsTotal += (part.getPriceVnd() != null ? part.getPriceVnd() : 0L);
-            }
-        } else if (request.getShareCode() != null) {
-            Optional<CarBuild> buildOpt = carBuildRepository.findByShareCode(request.getShareCode().trim());
-            if (buildOpt.isPresent() && buildOpt.get().getTotalEstimatedCost() != null) {
-                partsTotal = buildOpt.get().getTotalEstimatedCost();
-            }
-        }
-
-        if (partsTotal == 0L) {
-            partsTotal = 345000000L;
-        }
-
-        long labor = request.getLaborFee() != null ? request.getLaborFee() : 15000000L;
+        long partsTotal = estimatePartsTotal(request);
+        long labor = request.getLaborFee() != null ? request.getLaborFee() : DEFAULT_LABOR_FEE_VND;
         long discount = request.getDiscountAmount() != null ? request.getDiscountAmount() : 0L;
         long tax = request.getTaxAmount() != null ? request.getTaxAmount() : 0L;
-        long finalTotal = Math.max(0L, partsTotal + labor - discount + tax);
 
         QuotationResponse res = new QuotationResponse();
         res.setQuotationNumber("VT-QTE-ESTIMATE");
@@ -197,7 +100,7 @@ public class QuotationServiceImpl implements QuotationService {
         res.setLaborTotal(labor);
         res.setDiscountAmount(discount);
         res.setTaxAmount(tax);
-        res.setFinalTotal(finalTotal);
+        res.setFinalTotal(Math.max(0L, partsTotal + labor - discount + tax));
         res.setStatus("DRAFT");
         res.setLegalStatus("PASS");
         return res;
@@ -206,19 +109,31 @@ public class QuotationServiceImpl implements QuotationService {
     @Override
     @Transactional(readOnly = true)
     public List<QuotationResponse> getAllQuotations(UserPrincipal principal) {
-        if (isCustomerOnly(principal)) {
-            return quotationRepository.findByCustomer_UserIdOrderByCreatedAtDesc(principal.getUserId())
-                    .stream().map(this::mapToResponse).collect(Collectors.toList());
+        if (isAdmin(principal)) {
+            return quotationRepository.findAllByOrderByCreatedAtDesc().stream()
+                    .map(this::mapToResponse)
+                    .toList();
         }
-        return quotationRepository.findAllByOrderByCreatedAtDesc()
-                .stream().map(this::mapToResponse).collect(Collectors.toList());
+        if (isGuestOnly(principal)) {
+            return quotationRepository.findByCustomer_UserIdOrderByCreatedAtDesc(principal.getUserId()).stream()
+                    .map(this::mapToResponse)
+                    .toList();
+        }
+        Integer garageId = principal.getGarageId();
+        if (garageId == null) {
+            return List.of();
+        }
+        return quotationRepository.findByGarage_GarageIdOrderByCreatedAtDesc(garageId).stream()
+                .map(this::mapToResponse)
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<QuotationResponse> getMyQuotations(UserPrincipal principal) {
-        return quotationRepository.findByCustomer_UserIdOrderByCreatedAtDesc(principal.getUserId())
-                .stream().map(this::mapToResponse).collect(Collectors.toList());
+        return quotationRepository.findByCustomer_UserIdOrderByCreatedAtDesc(principal.getUserId()).stream()
+                .map(this::mapToResponse)
+                .toList();
     }
 
     @Override
@@ -226,12 +141,7 @@ public class QuotationServiceImpl implements QuotationService {
     public QuotationResponse getQuotationById(Long id, UserPrincipal principal) {
         Quotation quotation = quotationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Quotation not found with id: " + id));
-
-        // Ownership authorization check
-        if (isCustomerOnly(principal) && !quotation.getCustomer().getUserId().equals(principal.getUserId())) {
-            throw new ForbiddenException("You do not have permission to access another customer's quotation");
-        }
-
+        verifyQuotationAccess(quotation, principal);
         return mapToResponse(quotation);
     }
 
@@ -245,27 +155,155 @@ public class QuotationServiceImpl implements QuotationService {
             throw new BadRequestException("Invalid quotation status: " + status + ". Allowed: DRAFT, SENT, APPROVED, REJECTED, EXPIRED");
         }
 
-        // Ownership and Role Check
-        if (isCustomerOnly(principal)) {
-            if (!quotation.getCustomer().getUserId().equals(principal.getUserId())) {
-                throw new ForbiddenException("You cannot modify status of another customer's quotation");
-            }
-            // Customer can only choose to APPROVE or REJECT
-            if (!List.of("APPROVED", "REJECTED").contains(targetStatus)) {
-                throw new ForbiddenException("Customers can only APPROVE or REJECT a quotation");
-            }
+        verifyQuotationAccess(quotation, principal);
+
+        if (isGuestOnly(principal) && !List.of("APPROVED", "REJECTED").contains(targetStatus)) {
+            throw new ForbiddenException("Guests can only APPROVE or REJECT a quotation");
         }
 
         quotation.setStatus(targetStatus);
-        quotation.setUpdatedAt(LocalDateTime.now());
-        Quotation saved = quotationRepository.save(quotation);
-        return mapToResponse(saved);
+        quotation.setUpdatedAt(LocalDateTime.now(VN_ZONE));
+        return mapToResponse(quotationRepository.save(quotation));
     }
 
-    private boolean isCustomerOnly(UserPrincipal principal) {
+    private CarBuild resolveCarBuild(String shareCode) {
+        if (shareCode == null || shareCode.trim().isEmpty()) {
+            return null;
+        }
+        return carBuildRepository.findByShareCode(shareCode.trim()).orElse(null);
+    }
+
+    private String resolveCarModelName(String requestedModel, CarBuild carBuild) {
+        if (requestedModel != null && !requestedModel.trim().isEmpty()) {
+            return requestedModel;
+        }
+        if (carBuild != null && carBuild.getCar() != null) {
+            return carBuild.getCar().getBrand() + " " + carBuild.getCar().getModel();
+        }
+        return "Custom Supercar Staging";
+    }
+
+    private Garage resolveGarage(User customer) {
+        if (customer.getGarage() != null) {
+            return customer.getGarage();
+        }
+        return garageRepository.findAll().stream().findFirst().orElse(null);
+    }
+
+    private long populateQuotationItems(CreateQuotationRequest request, Quotation quotation,
+                                        CarBuild carBuild, List<QuotationItem> items) {
+        if (request.getItems() != null && !request.getItems().isEmpty()) {
+            return addCustomDtoItems(request.getItems(), quotation, items);
+        }
+        if (request.getPartIds() != null && !request.getPartIds().isEmpty()) {
+            return addCatalogPartItems(request.getPartIds(), quotation, items);
+        }
+        return addFallbackPackageItem(quotation, carBuild, items);
+    }
+
+    private long addCustomDtoItems(List<CreateQuotationRequest.QuotationItemDto> itemDtos,
+                                   Quotation quotation, List<QuotationItem> items) {
+        long sum = 0L;
+        for (CreateQuotationRequest.QuotationItemDto dto : itemDtos) {
+            QuotationItem item = new QuotationItem();
+            item.setQuotation(quotation);
+            item.setPartName(dto.getPartName() != null ? dto.getPartName() : "Performance Component");
+            item.setPartSku(dto.getPartSku());
+            item.setCategory(dto.getCategory() != null ? dto.getCategory() : "Component");
+            item.setQuantity(dto.getQuantity() != null ? dto.getQuantity() : 1);
+            item.setUnitPriceVnd(dto.getUnitPriceVnd() != null ? dto.getUnitPriceVnd() : 0L);
+            item.setTotalPriceVnd(item.getUnitPriceVnd() * item.getQuantity());
+            if (dto.getPartId() != null) {
+                partRepository.findById(dto.getPartId()).ifPresent(item::setPart);
+            }
+            items.add(item);
+            sum += item.getTotalPriceVnd();
+        }
+        return sum;
+    }
+
+    private long addCatalogPartItems(List<Long> partIds, Quotation quotation, List<QuotationItem> items) {
+        long sum = 0L;
+        for (Part part : partRepository.findAllById(partIds)) {
+            QuotationItem item = new QuotationItem();
+            item.setQuotation(quotation);
+            item.setPart(part);
+            item.setPartName(part.getPartName());
+            item.setPartSku(part.getSku());
+            item.setCategory(part.getCategory());
+            item.setQuantity(1);
+            item.setUnitPriceVnd(part.getPriceVnd() != null ? part.getPriceVnd() : 0L);
+            item.setTotalPriceVnd(item.getUnitPriceVnd());
+            items.add(item);
+            sum += item.getTotalPriceVnd();
+        }
+        return sum;
+    }
+
+    private long addFallbackPackageItem(Quotation quotation, CarBuild carBuild, List<QuotationItem> items) {
+        boolean hasBuildCost = carBuild != null && carBuild.getTotalEstimatedCost() != null
+                && carBuild.getTotalEstimatedCost() > 0;
+        long total = hasBuildCost ? carBuild.getTotalEstimatedCost() : DEFAULT_BASELINE_PARTS_VND;
+        String name = hasBuildCost ? carBuild.getBuildName() + " Parts Package" : "OEM Performance Spec Package";
+        String sku = hasBuildCost ? "BUILD-" + carBuild.getShareCode() : "VT-OEM-SPEC";
+
+        QuotationItem item = new QuotationItem();
+        item.setQuotation(quotation);
+        item.setPartName(name);
+        item.setPartSku(sku);
+        item.setCategory("Package");
+        item.setQuantity(1);
+        item.setUnitPriceVnd(total);
+        item.setTotalPriceVnd(total);
+        items.add(item);
+        return total;
+    }
+
+    private long estimatePartsTotal(CreateQuotationRequest request) {
+        long total = 0L;
+        if (request.getItems() != null && !request.getItems().isEmpty()) {
+            for (CreateQuotationRequest.QuotationItemDto dto : request.getItems()) {
+                long unitPrice = dto.getUnitPriceVnd() != null ? dto.getUnitPriceVnd() : 0L;
+                int qty = dto.getQuantity() != null ? dto.getQuantity() : 1;
+                total += unitPrice * qty;
+            }
+        } else if (request.getPartIds() != null && !request.getPartIds().isEmpty()) {
+            for (Part part : partRepository.findAllById(request.getPartIds())) {
+                total += part.getPriceVnd() != null ? part.getPriceVnd() : 0L;
+            }
+        } else if (request.getShareCode() != null) {
+            total = carBuildRepository.findByShareCode(request.getShareCode().trim())
+                    .map(CarBuild::getTotalEstimatedCost)
+                    .orElse(0L);
+        }
+        return total == 0L ? DEFAULT_BASELINE_PARTS_VND : total;
+    }
+
+    private void verifyQuotationAccess(Quotation quotation, UserPrincipal principal) {
+        if (isAdmin(principal)) {
+            return;
+        }
+        if (isGuestOnly(principal)) {
+            if (quotation.getCustomer() == null || !quotation.getCustomer().getUserId().equals(principal.getUserId())) {
+                throw new ForbiddenException("You do not have permission to access another user's quotation");
+            }
+            return;
+        }
+        Integer userGarageId = principal.getGarageId();
+        Integer quoteGarageId = quotation.getGarage() != null ? quotation.getGarage().getGarageId() : null;
+        if (userGarageId == null || !userGarageId.equals(quoteGarageId)) {
+            throw new ForbiddenException("Cannot access quotations outside your garage");
+        }
+    }
+
+    private boolean isAdmin(UserPrincipal principal) {
+        return principal != null && "ADMIN".equalsIgnoreCase(principal.getRole());
+    }
+
+    private boolean isGuestOnly(UserPrincipal principal) {
         if (principal == null) return true;
         String role = principal.getRole() != null ? principal.getRole().toUpperCase() : "";
-        return "CUSTOMER".equals(role) || "CAR_OWNER".equals(role);
+        return "GUEST".equals(role);
     }
 
     private QuotationResponse mapToResponse(Quotation q) {
@@ -298,15 +336,12 @@ public class QuotationServiceImpl implements QuotationService {
         dto.setCreatedAt(q.getCreatedAt());
         dto.setUpdatedAt(q.getUpdatedAt());
 
-        // Check if work order exists
         Optional<WorkOrder> woOpt = workOrderRepository.findByQuotation_QuotationId(q.getQuotationId());
-        if (woOpt.isPresent()) {
-            dto.setHasWorkOrder(true);
-            dto.setWorkOrderNumber(woOpt.get().getWorkOrderNumber());
-            dto.setWorkOrderId(woOpt.get().getWorkOrderId());
-        } else {
-            dto.setHasWorkOrder(false);
-        }
+        dto.setHasWorkOrder(woOpt.isPresent());
+        woOpt.ifPresent(wo -> {
+            dto.setWorkOrderNumber(wo.getWorkOrderNumber());
+            dto.setWorkOrderId(wo.getWorkOrderId());
+        });
 
         if (q.getItems() != null) {
             dto.setItems(q.getItems().stream().map(it -> new QuotationResponse.ItemDto(
@@ -318,7 +353,7 @@ public class QuotationServiceImpl implements QuotationService {
                     it.getQuantity(),
                     it.getUnitPriceVnd(),
                     it.getTotalPriceVnd()
-            )).collect(Collectors.toList()));
+            )).toList());
         }
 
         return dto;

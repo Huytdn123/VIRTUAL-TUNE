@@ -9,6 +9,7 @@ import com.virtualtune.model.User;
 import com.virtualtune.repository.CarBuildRepository;
 import com.virtualtune.repository.CarRepository;
 import com.virtualtune.repository.UserRepository;
+import com.virtualtune.security.SecurityUtils;
 import com.virtualtune.service.CarBuildService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -76,6 +77,7 @@ public class CarBuildServiceImpl implements CarBuildService {
         build.setBuildName(resolveBuildName(request.getBuildName(), car));
         build.setCar(car);
         build.setUser(user);
+        build.setGarage(user != null ? user.getGarage() : null);
         build.setBodyColor(targetBody);
         build.setBodyFinish(defaultIfNull(request.getBodyFinish(), "Metallic"));
         build.setRimColor(targetRim);
@@ -154,7 +156,14 @@ public class CarBuildServiceImpl implements CarBuildService {
     @Override
     @Transactional(readOnly = true)
     public List<CarBuild> getRecentBuilds() {
-        return carBuildRepository.findTop10ByOrderByCreatedAtDesc();
+        if (SecurityUtils.isAdmin()) {
+            return carBuildRepository.findTop10ByOrderByCreatedAtDesc();
+        }
+        Integer garageId = SecurityUtils.getCurrentGarageId();
+        if (garageId != null) {
+            return carBuildRepository.findTop10ByGarage_GarageIdOrderByCreatedAtDesc(garageId);
+        }
+        return carBuildRepository.findTop10ByGarageIsNullOrderByCreatedAtDesc();
     }
 
     @Override
@@ -191,7 +200,21 @@ public class CarBuildServiceImpl implements CarBuildService {
     }
 
     private void verifyBuildOwnership(CarBuild build, String username, boolean isAdminOrGarageOwner, String action) {
-        if (!isAdminOrGarageOwner && (build.getUser() == null || username == null || !build.getUser().getUsername().equals(username))) {
+        if (SecurityUtils.isAdmin()) {
+            return;
+        }
+        if (isAdminOrGarageOwner) {
+            Integer currentGarageId = SecurityUtils.getCurrentGarageId();
+            Integer buildGarageId = build.getGarage() != null ? build.getGarage().getGarageId() : null;
+            if (currentGarageId != null && currentGarageId.equals(buildGarageId)) {
+                return;
+            }
+            if (build.getUser() != null && username != null && build.getUser().getUsername().equals(username)) {
+                return;
+            }
+            throw new ForbiddenException(OWNERSHIP_DENIED_PREFIX + action + " a build outside your garage.");
+        }
+        if (build.getUser() == null || username == null || !build.getUser().getUsername().equals(username)) {
             throw new ForbiddenException(OWNERSHIP_DENIED_PREFIX + action + " this build. Ownership required.");
         }
     }
@@ -215,6 +238,7 @@ public class CarBuildServiceImpl implements CarBuildService {
         cloned.setBuildName(existing.getBuildName() + " (Fork)");
         cloned.setCar(existing.getCar());
         cloned.setUser(user);
+        cloned.setGarage(user.getGarage());
         cloned.setBodyColor(existing.getBodyColor());
         cloned.setBodyFinish(existing.getBodyFinish());
         cloned.setRimColor(existing.getRimColor());

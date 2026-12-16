@@ -52,7 +52,7 @@ export default function AccountPage() {
         phone: currentUser.phone || '',
         avatarUrl: currentUser.avatar || currentUser.avatarUrl || ''
       })
-      loadMyBuilds()
+      void loadMyBuilds()
     }
   }, [currentUser])
 
@@ -181,7 +181,7 @@ export default function AccountPage() {
   // Handle Share Link Copy
   const handleCopyShare = (shareCode) => {
     const url = `${window.location.origin}/configurator?share=${shareCode}`
-    navigator.clipboard.writeText(url)
+    void navigator.clipboard.writeText(url)
     showToast(`Share link copied to clipboard! (${shareCode})`)
   }
 
@@ -189,12 +189,12 @@ export default function AccountPage() {
   const roleBadgeColors = {
     GARAGE_OWNER: { bg: 'bg-[#EEF2FF] dark:bg-[#1E293B]', border: 'border-[#0213B2]/30 dark:border-blue-900/40', text: 'text-[#0213B2] dark:text-[#60A5FA]', label: 'Garage Owner (B2B)' },
     LEAD_TECHNICIAN: { bg: 'bg-emerald-50 dark:bg-emerald-950/40', border: 'border-emerald-300 dark:border-emerald-800', text: 'text-emerald-700 dark:text-emerald-400', label: 'Master Technician' },
-    CAR_OWNER: { bg: 'bg-amber-50 dark:bg-amber-950/40', border: 'border-amber-300 dark:border-amber-800', text: 'text-amber-700 dark:text-amber-400', label: 'Verified Car Owner' },
-    CUSTOMER: { bg: 'bg-amber-50 dark:bg-amber-950/40', border: 'border-amber-300 dark:border-amber-800', text: 'text-amber-700 dark:text-amber-400', label: 'Verified Car Owner' },
+    STAFF: { bg: 'bg-teal-50 dark:bg-teal-950/40', border: 'border-teal-300 dark:border-teal-800', text: 'text-teal-700 dark:text-teal-400', label: 'Sales & Tech Staff' },
+    GUEST: { bg: 'bg-amber-50 dark:bg-amber-950/40', border: 'border-amber-300 dark:border-amber-800', text: 'text-amber-700 dark:text-amber-400', label: 'Guest Viewer' },
     ADMIN: { bg: 'bg-purple-50 dark:bg-purple-950/40', border: 'border-purple-300 dark:border-purple-800', text: 'text-purple-700 dark:text-purple-400', label: 'System Administrator' }
   }
 
-  const currentBadge = roleBadgeColors[role] || roleBadgeColors.CAR_OWNER
+  const currentBadge = roleBadgeColors[role] || roleBadgeColors.GUEST
 
   return (
     <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8 bg-[#F3F5FA] dark:bg-[#0B0C10] text-[#111827] dark:text-[#F8FAFC] transition-colors duration-200">

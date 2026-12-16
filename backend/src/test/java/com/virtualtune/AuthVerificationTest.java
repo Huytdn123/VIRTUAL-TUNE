@@ -58,8 +58,8 @@ public class AuthVerificationTest {
     }
 
     @Test
-    @DisplayName("3. CAR_OWNER login successfully and returns valid JWT and role")
-    void testCarOwnerLogin() throws Exception {
+    @DisplayName("3. GUEST login successfully and returns valid JWT and role")
+    void testGuestLogin() throws Exception {
         LoginRequest req = new LoginRequest("customer_vip", "password123");
 
         mockMvc.perform(post("/api/auth/login")
@@ -69,7 +69,22 @@ public class AuthVerificationTest {
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.token", notNullValue()))
                 .andExpect(jsonPath("$.user.username", is("customer_vip")))
-                .andExpect(jsonPath("$.user.role", is("CAR_OWNER")));
+                .andExpect(jsonPath("$.user.role", is("GUEST")));
+    }
+
+    @Test
+    @DisplayName("3b. STAFF login successfully and returns valid JWT and role")
+    void testStaffLogin() throws Exception {
+        LoginRequest req = new LoginRequest("tech_junior", "password123");
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.token", notNullValue()))
+                .andExpect(jsonPath("$.user.username", is("tech_junior")))
+                .andExpect(jsonPath("$.user.role", is("STAFF")));
     }
 
     @Test
@@ -123,8 +138,8 @@ public class AuthVerificationTest {
     }
 
     @Test
-    @DisplayName("8. RBAC enforcement: CAR_OWNER cannot access /api/auth/users (403 Forbidden)")
-    void testCarOwnerCannotAccessTeamUsers() throws Exception {
+    @DisplayName("8. RBAC enforcement: GUEST cannot access /api/auth/users (403 Forbidden)")
+    void testGuestCannotAccessTeamUsers() throws Exception {
         LoginRequest req = new LoginRequest("customer_vip", "password123");
         MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

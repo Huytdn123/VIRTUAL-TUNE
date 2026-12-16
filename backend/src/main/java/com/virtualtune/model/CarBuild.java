@@ -2,10 +2,12 @@ package com.virtualtune.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Entity
 @Table(name = "CarBuilds")
 public class CarBuild {
+    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -26,6 +28,10 @@ public class CarBuild {
     @JoinColumn(name = "user_id")
     private User user;
 
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "garage_id")
+    private Garage garage;
+
     @Column(name = "body_color", nullable = false, length = 20)
     private String bodyColor = "#CC0000";
 
@@ -45,25 +51,10 @@ public class CarBuild {
     private Long totalEstimatedCost = 0L;
 
     @Column(name = "created_at")
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private LocalDateTime createdAt = LocalDateTime.now(VN_ZONE);
 
-    public CarBuild() {}
-
-    public CarBuild(Long buildId, String shareCode, String buildName, Car car, User user,
-                    String bodyColor, String bodyFinish, String rimColor, String glassColor,
-                    String selectedPartsJson, Long totalEstimatedCost) {
-        this.buildId = buildId;
-        this.shareCode = shareCode;
-        this.buildName = buildName;
-        this.car = car;
-        this.user = user;
-        this.bodyColor = bodyColor;
-        this.bodyFinish = bodyFinish;
-        this.rimColor = rimColor;
-        this.glassColor = glassColor;
-        this.selectedPartsJson = selectedPartsJson;
-        this.totalEstimatedCost = totalEstimatedCost;
-        this.createdAt = LocalDateTime.now();
+    public CarBuild() {
+        // Default constructor for JPA
     }
 
     public Long getBuildId() { return buildId; }
@@ -80,6 +71,9 @@ public class CarBuild {
 
     public User getUser() { return user; }
     public void setUser(User user) { this.user = user; }
+
+    public Garage getGarage() { return garage; }
+    public void setGarage(Garage garage) { this.garage = garage; }
 
     public String getBodyColor() { return bodyColor; }
     public void setBodyColor(String bodyColor) { this.bodyColor = bodyColor; }

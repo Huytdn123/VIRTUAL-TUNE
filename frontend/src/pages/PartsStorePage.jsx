@@ -156,7 +156,7 @@ function StoreCatalogGrid({
           <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
             <div className="space-y-1.5">
               <div className="text-[10px] font-mono text-[#64748B] dark:text-[#94A3B8]">
-                <span>SKU: </span>
+                <span>SKU:</span>{' '}
                 <strong className="text-[#111827] dark:text-[#F8FAFC]">{item.sku}</strong>
               </div>
               <h3
@@ -384,7 +384,7 @@ export default function PartsStorePage({ defaultTab }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { currentUser, role, setLoginModalOpen } = useAuth()
-  const isGarageStaff = currentUser && ['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'ADMIN'].includes(role)
+  const isGarageStaff = currentUser && ['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'STAFF', 'ADMIN'].includes(role)
 
   const [activeTab, setActiveTab] = useState(() =>
     resolveStoreTab({ isGarageStaff, defaultTab, pathname: location.pathname, search: location.search })

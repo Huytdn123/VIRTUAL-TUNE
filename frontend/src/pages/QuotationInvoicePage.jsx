@@ -11,10 +11,20 @@ import WorkOrderWorkspace from '../components/quotation/WorkOrderWorkspace'
  * Fully connected to Spring Boot /api/quotations & /api/work-orders
  * Supports full lifecycle: DRAFT -> SENT -> APPROVED -> WORK ORDER DISPATCH -> IN_PROGRESS -> COMPLETED
  */
+function parseBuildPartsConfig(rawJson) {
+  if (!rawJson) return null
+  return typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson
+}
+
+function resolveSpoilerLabel(sku) {
+  if (!sku) return 'OEM Clean'
+  return sku.includes('ducktail') ? 'LB Ducktail' : 'LB GT Wing'
+}
+
 export default function QuotationInvoicePage() {
   const location = useLocation()
   const { currentUser, role } = useAuth()
-  const isGarageStaff = currentUser && ['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'ADMIN', 'TECHNICIAN'].includes(role)
+  const isGarageStaff = currentUser && ['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'STAFF', 'ADMIN'].includes(role)
   const isOwnerOrAdmin = currentUser && ['GARAGE_OWNER', 'ADMIN'].includes(role)
 
   const [activeTab, setActiveTab] = useState(location.search.includes('work-order') ? 'work-orders' : 'quotations')
@@ -105,8 +115,8 @@ export default function QuotationInvoicePage() {
   }
 
   useEffect(() => {
-    fetchQuotations()
-    fetchWorkOrders()
+    void fetchQuotations()
+    void fetchWorkOrders()
   }, [role, currentUser])
 
   // Fetch 3D Staged Build when linked from ?build=SHARE_CODE
@@ -118,7 +128,7 @@ export default function QuotationInvoicePage() {
         if (b) {
           let cfg = null
           try {
-            cfg = b.selectedPartsJson ? (typeof b.selectedPartsJson === 'string' ? JSON.parse(b.selectedPartsJson) : b.selectedPartsJson) : null
+            cfg = parseBuildPartsConfig(b.selectedPartsJson)
           } catch (e) {}
           setBuildPreview({ build: b, config: cfg })
         }
@@ -378,7 +388,7 @@ export default function QuotationInvoicePage() {
                     Interior: <strong className="text-[#111827]">{buildPreview.config?.interiorColorName || 'Leather'}</strong> · 
                     Wheels: <strong className="text-[#111827]">{buildPreview.config?.selectedWheelSku ? 'NOVITEC 21"' : 'Ferrari OEM'}</strong> · 
                     Bodykit: <strong className="text-[#111827]">{buildPreview.config?.selectedBodykitSku ? 'LB-WORKS Full Carbon' : 'OEM'}</strong> · 
-                    Spoiler: <strong className="text-[#111827]">{buildPreview.config?.selectedSpoilerSku ? (buildPreview.config.selectedSpoilerSku.includes('ducktail') ? 'LB Ducktail' : 'LB GT Wing') : 'OEM Clean'}</strong>
+                    Spoiler: <strong className="text-[#111827]">{resolveSpoilerLabel(buildPreview.config?.selectedSpoilerSku)}</strong>
                   </p>
                 </div>
               </div>

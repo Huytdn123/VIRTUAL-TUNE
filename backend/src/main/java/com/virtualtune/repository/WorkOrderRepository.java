@@ -13,6 +13,7 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
     Optional<WorkOrder> findByQuotation_QuotationId(Long quotationId);
     boolean existsByQuotation_QuotationId(Long quotationId);
     List<WorkOrder> findAllByOrderByCreatedAtDesc();
+    List<WorkOrder> findByGarage_GarageIdOrderByCreatedAtDesc(Integer garageId);
     List<WorkOrder> findByCustomer_UserIdOrderByCreatedAtDesc(Long userId);
     List<WorkOrder> findByTechnician_UserIdOrderByCreatedAtDesc(Long userId);
     List<WorkOrder> findByStatusOrderByCreatedAtDesc(String status);

@@ -2,10 +2,10 @@ package com.virtualtune.security;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
 
-@Component
-public class SecurityUtils {
+public final class SecurityUtils {
+
+    private SecurityUtils() {}
 
     public static UserPrincipal getCurrentUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -38,8 +38,13 @@ public class SecurityUtils {
         return "LEAD_TECHNICIAN".equalsIgnoreCase(getCurrentRole());
     }
 
-    public static boolean isCarOwner() {
-        return "CAR_OWNER".equalsIgnoreCase(getCurrentRole());
+    public static boolean isStaff() {
+        return "STAFF".equalsIgnoreCase(getCurrentRole());
+    }
+
+    public static boolean isGuest() {
+        String role = getCurrentRole();
+        return role == null || "GUEST".equalsIgnoreCase(role);
     }
 
     public static boolean isAdmin() {

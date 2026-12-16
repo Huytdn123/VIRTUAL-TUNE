@@ -37,6 +37,12 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(HttpStatus.UNAUTHORIZED.value(), "UNAUTHORIZED", ex.getMessage()));
     }
 
+    @ExceptionHandler(SubscriptionReadOnlyException.class)
+    public ResponseEntity<ErrorResponse> handleSubscriptionReadOnly(SubscriptionReadOnlyException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ErrorResponse(HttpStatus.FORBIDDEN.value(), ex.getErrorCode(), ex.getMessage()));
+    }
+
     @ExceptionHandler({ForbiddenException.class, AccessDeniedException.class})
     public ResponseEntity<ErrorResponse> handleForbidden(Exception ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
