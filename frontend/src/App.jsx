@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, Suspense, lazy } from 'react'
 import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import UnifiedNavbar from './components/UnifiedNavbar'
 import LoginModal from './components/LoginModal'
 import ProtectedRoute from './components/ProtectedRoute'
+import PageLoadingFallback from './components/PageLoadingFallback'
 
 import HomePage from './pages/HomePage'
 import CarsCatalogPage from './pages/CarsCatalogPage'
@@ -137,9 +138,10 @@ function InteractiveAppWrapper() {
 
       {/* Dynamic Viewport Container */}
       <main className="flex-1 flex flex-col">
-        <Routes>
-          {/* Authentication: open the modal overlay and go home */}
-          <Route path="/login" element={<LoginRedirect />} />
+        <Suspense fallback={<PageLoadingFallback />}>
+          <Routes>
+            {/* Authentication: open the modal overlay and go home */}
+            <Route path="/login" element={<LoginRedirect />} />
 
           {/* Main Precision Modules with RBAC */}
           <Route path="/" element={<HomePage />} />
@@ -150,73 +152,74 @@ function InteractiveAppWrapper() {
           <Route path="/warranty" element={<ModificationWarrantyPage />} />
           <Route path="/knowledge" element={<KnowledgeHubPage />} />
 
-          {/* Protected Modules (Require Authentication & Specific Roles) */}
-          <Route 
-            path="/cart" 
-            element={
-              <ProtectedRoute requireAuth={true}>
-                <PartsCartCheckoutPage />
-              </ProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/inventory" 
-            element={
-              <ProtectedRoute allowedRoles={['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'ADMIN']}>
-                <PartsStorePage defaultTab="inventory" />
-              </ProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/fitment" 
-            element={
-              <ProtectedRoute allowedRoles={['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'ADMIN']}>
-                <FitmentMatrixPage />
-              </ProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/quotation" 
-            element={
-              <ProtectedRoute requireAuth={true}>
-                <QuotationInvoicePage />
-              </ProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/dashboard" 
-            element={
-              <ProtectedRoute allowedRoles={['GARAGE_OWNER', 'LEAD_TECHNICIAN']}>
-                <GarageDashboardPage />
-              </ProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/profile" 
-            element={
-              <ProtectedRoute requireAuth={true}>
-                <GarageProfilePage />
-              </ProtectedRoute>
-            } 
-          />
-          <Route 
-            path="/account" 
-            element={
-              <ProtectedRoute requireAuth={true}>
-                <AccountPage />
-              </ProtectedRoute>
-            } 
-          />
+            {/* Protected Modules (Require Authentication & Specific Roles) */}
+            <Route 
+              path="/cart" 
+              element={
+                <ProtectedRoute requireAuth={true}>
+                  <PartsCartCheckoutPage />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/inventory" 
+              element={
+                <ProtectedRoute allowedRoles={['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'ADMIN']}>
+                  <PartsStorePage defaultTab="inventory" />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/fitment" 
+              element={
+                <ProtectedRoute allowedRoles={['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'ADMIN']}>
+                  <FitmentMatrixPage />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/quotation" 
+              element={
+                <ProtectedRoute requireAuth={true}>
+                  <QuotationInvoicePage />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/dashboard" 
+              element={
+                <ProtectedRoute allowedRoles={['GARAGE_OWNER', 'LEAD_TECHNICIAN']}>
+                  <GarageDashboardPage />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/profile" 
+              element={
+                <ProtectedRoute requireAuth={true}>
+                  <GarageProfilePage />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/account" 
+              element={
+                <ProtectedRoute requireAuth={true}>
+                  <AccountPage />
+                </ProtectedRoute>
+              } 
+            />
 
-          {/* Legacy & Shortcut Aliases */}
-          <Route path="/my-builds" element={<Navigate to="/account" replace />} />
-          <Route path="/compatibility" element={<Navigate to="/fitment" replace />} />
-          <Route path="/data-mapping" element={<Navigate to="/fitment" replace />} />
-          <Route path="/marketplace" element={<Navigate to="/profile" replace />} />
+            {/* Legacy & Shortcut Aliases */}
+            <Route path="/my-builds" element={<Navigate to="/account" replace />} />
+            <Route path="/compatibility" element={<Navigate to="/fitment" replace />} />
+            <Route path="/data-mapping" element={<Navigate to="/fitment" replace />} />
+            <Route path="/marketplace" element={<Navigate to="/profile" replace />} />
 
-          {/* Catch-all redirect to Home */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+            {/* Catch-all redirect to Home */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </main>
     </div>
   )

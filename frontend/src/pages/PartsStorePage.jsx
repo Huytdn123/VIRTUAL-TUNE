@@ -24,7 +24,7 @@ const SKU_IMAGE_MAP = {
   'AKR-EVO-TITAN-992': '/images/akrapovic-evolution-line.jpg',
   'KW-35271842-V4CS': '/images/kw-v4-clubsport.jpg',
   'BRM-1N1.9042A2': '/images/brembo-gt-brake-kit.jpg',
-  'VOR-CF-AERO-992': '/images/vorsteiner-carbon-aero.jpg'
+  'VOR-CF-AERO-992': '/images/gt3-carbon-wing.jpg'
 }
 
 function normalizeStoreCategory(rawCategory) {
@@ -447,11 +447,11 @@ export default function PartsStorePage({ defaultTab }) {
   )
 
   return (
-    <div className="flex-1 flex flex-col bg-[#F3F5FA] text-[#111827] font-['Inter',sans-serif] min-h-[calc(100vh-64px)] select-none">
+    <div className="flex-1 flex flex-col bg-[#F3F5FA] dark:bg-[#0B0C10] text-[#111827] dark:text-[#F8FAFC] font-['Inter',sans-serif] min-h-[calc(100vh-64px)] transition-colors duration-200">
       
       {/* Toast Feedback */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 px-4 py-3 bg-[#0213B2] border border-[#0213B2] text-white text-xs font-['Montserrat'] font-bold rounded-lg shadow-2xl flex items-center gap-2.5 animate-in fade-in slide-in-from-bottom-4 duration-200">
+        <div className="fixed bottom-6 right-6 z-50 px-4 py-3 bg-[#0213B2] border border-white/20 text-white text-xs font-['Montserrat'] font-bold rounded-xl shadow-2xl flex items-center gap-2.5 animate-in fade-in slide-in-from-bottom-4 duration-200">
           <span className="material-symbols-outlined text-base text-white">check_circle</span>
           <span>{toastMessage}</span>
         </div>
@@ -481,21 +481,21 @@ export default function PartsStorePage({ defaultTab }) {
       ) : (
         <>
           {/* FILTER & SEARCH TOOLBAR */}
-          <section className="sticky top-16 z-30 bg-[#E5E8F0]/95 dark:bg-[#0B0C10]/95 backdrop-blur-md border-b border-[#CBD5E1] dark:border-[#282A3A] px-6 lg:px-12 py-3.5 shadow-xs">
+          <section className="sticky top-16 z-30 bg-white/90 dark:bg-[#0B0C10]/90 backdrop-blur-md border-b border-slate-200 dark:border-[#282A3A] px-6 lg:px-12 py-3.5 shadow-xs transition-colors duration-200">
             <div className="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           
               {/* Categories Tab */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
                 {STORE_CATEGORIES.map(cat => {
                   const active = selectedCategory === cat.id
                   return (
                     <button
                       key={cat.id}
                       onClick={() => setSelectedCategory(cat.id)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer font-['Montserrat'] ${
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer font-['Montserrat'] ${
                         active
-                          ? 'bg-[#0213B2] text-white shadow-xs'
-                          : 'bg-[#E5E8F0] dark:bg-[#14151D] text-[#475569] dark:text-[#CBD5E1] hover:bg-[#D7E1FF] dark:hover:bg-[#1A224D] hover:text-[#0213B2] dark:hover:text-[#60A5FA] border border-[#CBD5E1] dark:border-[#282A3A]'
+                          ? 'bg-[#0213B2] text-white shadow-sm ring-2 ring-[#0213B2]/20'
+                          : 'bg-white dark:bg-[#14151D] text-slate-700 dark:text-slate-300 hover:border-[#0213B2] dark:hover:border-[#60A5FA] hover:text-[#0213B2] dark:hover:text-[#60A5FA] border border-slate-200 dark:border-[#282A3A]'
                       }`}
                     >
                       <span className="material-symbols-outlined text-sm">{cat.icon}</span>
@@ -507,18 +507,18 @@ export default function PartsStorePage({ defaultTab }) {
 
               {/* Search Box */}
               <div className="relative w-full lg:w-80 shrink-0">
-                <span className="material-symbols-outlined absolute left-3 top-2.5 text-[#64748B] text-base">search</span>
+                <span className="material-symbols-outlined absolute left-3 top-2.5 text-slate-400 text-base">search</span>
                 <input 
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search by part name, brand, SKU or vehicle..."
-                  className="w-full pl-9 pr-8 py-2 rounded-lg bg-[#E5E8F0] dark:bg-[#14151D] border border-[#CBD5E1] dark:border-[#282A3A] text-xs text-[#111827] dark:text-[#F8FAFC] placeholder-[#94A3B8] focus:outline-none focus:border-[#0213B2] dark:focus:border-[#60A5FA] focus:ring-1 focus:ring-[#0213B2] dark:focus:ring-[#60A5FA] transition-all shadow-xs"
+                  placeholder="Search by part name, brand, SKU..."
+                  className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 dark:bg-[#14151D] border border-slate-200 dark:border-[#282A3A] text-xs text-[#111827] dark:text-[#F8FAFC] placeholder-slate-400 focus:outline-none focus:border-[#0213B2] dark:focus:border-[#60A5FA] focus:ring-2 focus:ring-[#0213B2]/20 transition-all shadow-xs"
                 />
                 {searchQuery && (
                   <button 
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-2.5 text-[#64748B] hover:text-[#111827] text-xs cursor-pointer"
+                    className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs cursor-pointer"
                   >
                     ✕
                   </button>
@@ -531,17 +531,18 @@ export default function PartsStorePage({ defaultTab }) {
           {/* PRODUCTS GRID */}
           <main className="flex-1 max-w-7xl w-full mx-auto px-6 lg:px-12 py-8">
             
-            <div className="flex items-center justify-between mb-6 pb-2 border-b border-[#E2E8F0]">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold font-['Montserrat'] text-[#111827]">
+            <div className="flex items-center justify-between mb-6 pb-3 border-b border-slate-200 dark:border-[#282A3A]">
+              <div className="flex items-center gap-2.5">
+                <span className="text-sm font-bold font-['Montserrat'] text-[#111827] dark:text-[#F8FAFC] tracking-tight">
                   VERIFIED PERFORMANCE CATALOG
                 </span>
-                <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-[#EEF2FF] text-[#0213B2] border border-[#0213B2]/20">
+                <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#0213B2]/10 dark:bg-[#0213B2]/30 text-[#0213B2] dark:text-[#60A5FA] border border-[#0213B2]/20">
                   {filteredItems.length} PRODUCTS
                 </span>
               </div>
 
-              <span className="text-[11px] font-mono text-[#64748B] hidden sm:block">
+              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 hidden sm:flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-sm text-[#16A34A]">verified</span>
                 24-MONTH OFFICIAL WARRANTY • TÜV HOMOLOGATED & COMPLIANT
               </span>
             </div>

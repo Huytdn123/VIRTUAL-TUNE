@@ -2,8 +2,9 @@ import React from 'react'
 import { Link } from 'react-router-dom'
 
 /**
- * HomePage - SaaS Marketing Platform Landing
- * Virtual Tune Automotive Precision System
+ * HomePage - Virtual Tune Landing Experience & Engineering Ecosystem.
+ * Clean modular composition coordinating live vehicle fleet, customizer domains,
+ * workshop workflow, and platform CTAs.
  */
 export default function HomePage() {
   return (
@@ -186,81 +187,21 @@ export default function HomePage() {
           <div className="feature-module-icon w-12 h-12 rounded-xl bg-[#E8EDFF] dark:bg-[#1E254A] border border-[#BCC7D8] dark:border-[#384580] flex items-center justify-center mb-6 group-hover:border-[#0213B2] dark:group-hover:border-[#60A5FA] transition-colors">
             <span className="material-symbols-outlined text-[#0213B2] dark:text-[#93C5FD] text-2xl">view_in_ar</span>
           </div>
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="feature-module-tag font-mono text-xs font-bold uppercase tracking-wider">Core Triad // 01</span>
-            <span className="feature-module-badge text-[10px] font-mono font-bold px-2 py-0.5 rounded border whitespace-nowrap">[Real-time 3D]</span>
-          </div>
-          <h3 className="feature-module-title font-display text-base font-bold mt-1 mb-2">Interactive 3D Configurator</h3>
-          <p className="feature-module-desc text-xs sm:text-sm leading-relaxed">
-            Ray-traced CAD mesh rendering, 360° vehicle preview, live paint matching, bespoke wheel and aero package staging with sub-millimeter precision.
-          </p>
-        </div>
-        <div className="pt-5 mt-5 border-t border-[#D8DFEA] dark:border-[#282A3A] flex items-center justify-between text-xs font-mono font-bold feature-module-link group-hover:text-[#0115BC] dark:group-hover:text-[#93C5FD]">
-          <span>[3D Configuration Saved]</span>
-          <span className="material-symbols-outlined text-sm">chevron_right</span>
-        </div>
-      </div>
 
-      {/* Card 2 */}
-      <div className="feature-module-card bg-[#F8FAFC] dark:bg-[#14151D] border border-[#D8DFEA] dark:border-[#282A3A] rounded-xl p-6 hover:border-[#0213B2] dark:hover:border-[#60A5FA] transition-all duration-200 flex flex-col justify-between group shadow-xs hover:shadow-md">
-        <div>
-          <div className="feature-module-icon w-12 h-12 rounded-xl bg-[#E8EDFF] dark:bg-[#1E254A] border border-[#BCC7D8] dark:border-[#384580] flex items-center justify-center mb-6 group-hover:border-[#0213B2] dark:group-hover:border-[#60A5FA] transition-colors">
-            <span className="material-symbols-outlined text-[#0213B2] dark:text-[#93C5FD] text-2xl">request_quote</span>
+          <div className="flex flex-wrap items-center gap-4 shrink-0">
+            <Link
+              to="/configurator"
+              className="px-7 py-4 rounded-xl bg-white hover:bg-blue-50 text-[#0213B2] font-['Montserrat'] font-bold text-xs tracking-wider uppercase transition-all duration-150 shadow-xl active:scale-95 cursor-pointer"
+            >
+              Launch 3D Configurator
+            </Link>
+            <Link
+              to="/shop"
+              className="px-7 py-4 rounded-xl bg-transparent hover:bg-white/10 border-2 border-white text-white font-['Montserrat'] font-bold text-xs tracking-wider uppercase transition-all duration-150 active:scale-95 cursor-pointer"
+            >
+              Browse Parts Catalog
+            </Link>
           </div>
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="feature-module-tag font-mono text-xs font-bold uppercase tracking-wider">Core Triad // 02</span>
-            <span className="feature-module-badge text-[10px] font-mono font-bold px-2 py-0.5 rounded border whitespace-nowrap">[Auto-Quote Ready]</span>
-          </div>
-          <h3 className="feature-module-title font-display text-base font-bold mt-1 mb-2">Automated Quotation & Margin Engine</h3>
-          <p className="feature-module-desc text-xs sm:text-sm leading-relaxed">
-            Instant wholesale part acquisition calculations, shop bay labor matrix staging, live supplier ERP sync, and one-click work order compilation.
-          </p>
-        </div>
-        <div className="pt-5 mt-5 border-t border-[#D8DFEA] dark:border-[#282A3A] flex items-center justify-between text-xs font-mono font-bold feature-module-link group-hover:text-[#0115BC] dark:group-hover:text-[#93C5FD]">
-          <span>[Quote Generated] & [Work Order Ready]</span>
-          <span className="material-symbols-outlined text-sm">chevron_right</span>
-        </div>
-      </div>
-
-      {/* Card 3 */}
-      <div className="feature-module-card bg-[#F8FAFC] dark:bg-[#14151D] border border-[#D8DFEA] dark:border-[#282A3A] rounded-xl p-6 hover:border-[#0213B2] dark:hover:border-[#60A5FA] transition-all duration-200 flex flex-col justify-between group shadow-xs hover:shadow-md">
-        <div>
-          <div className="feature-module-icon w-12 h-12 rounded-xl bg-[#E8EDFF] dark:bg-[#1E254A] border border-[#BCC7D8] dark:border-[#384580] flex items-center justify-center mb-6 group-hover:border-[#0213B2] dark:group-hover:border-[#60A5FA] transition-colors">
-            <span className="material-symbols-outlined text-[#0213B2] dark:text-[#93C5FD] text-2xl">sensors</span>
-          </div>
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="feature-module-tag font-mono text-xs font-bold uppercase tracking-wider">Core Triad // 03</span>
-            <span className="feature-module-badge text-[10px] font-mono font-bold px-2 py-0.5 rounded border whitespace-nowrap">[Compatibility Verified]</span>
-          </div>
-          <h3 className="feature-module-title font-display text-base font-bold mt-1 mb-2">Smart Data Mapping & Technical Verification</h3>
-          <p className="feature-module-desc text-xs sm:text-sm leading-relaxed">
-            Real-time kinematic sweep checks for strut & caliper clearance, dynamic scrub radius telemetry, fender roll detection, and zero-scrap assurance.
-          </p>
-        </div>
-        <div className="pt-5 mt-5 border-t border-[#D8DFEA] dark:border-[#282A3A] flex items-center justify-between text-xs font-mono font-bold feature-module-link group-hover:text-[#0115BC] dark:group-hover:text-[#93C5FD]">
-          <span>Zero Scrap Guarantee</span>
-          <span className="material-symbols-outlined text-sm">chevron_right</span>
-        </div>
-      </div>
-
-      {/* Card 4 */}
-      <div className="feature-module-card bg-[#F8FAFC] dark:bg-[#14151D] border border-[#D8DFEA] dark:border-[#282A3A] rounded-xl p-6 hover:border-[#0213B2] dark:hover:border-[#60A5FA] transition-all duration-200 flex flex-col justify-between group shadow-xs hover:shadow-md">
-        <div>
-          <div className="feature-module-icon w-12 h-12 rounded-xl bg-[#E8EDFF] dark:bg-[#1E254A] border border-[#BCC7D8] dark:border-[#384580] flex items-center justify-center mb-6 group-hover:border-[#0213B2] dark:group-hover:border-[#60A5FA] transition-colors">
-            <span className="material-symbols-outlined text-[#0213B2] dark:text-[#93C5FD] text-2xl">verified_user</span>
-          </div>
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="feature-module-tag font-mono text-xs font-bold uppercase tracking-wider">Module // 04</span>
-            <span className="feature-module-badge text-[10px] font-mono font-bold px-2 py-0.5 rounded border whitespace-nowrap">[Legal-Check Passed]</span>
-          </div>
-          <h3 className="feature-module-title font-display text-base font-bold mt-1 mb-2">Legal & TÜV Homologation Engine</h3>
-          <p className="feature-module-desc text-xs sm:text-sm leading-relaxed">
-            Automated compliance paperwork generation, wheel track delta analysis, OEM parts warranty tracking, and tamper-proof digital vehicle build passports.
-          </p>
-        </div>
-        <div className="pt-5 mt-5 border-t border-[#D8DFEA] dark:border-[#282A3A] flex items-center justify-between text-xs font-mono font-bold feature-module-link group-hover:text-[#0115BC] dark:group-hover:text-[#93C5FD]">
-          <span>[Warranty Tracked] Homologation</span>
-          <span className="material-symbols-outlined text-sm">chevron_right</span>
         </div>
       </div>
     </div>
@@ -508,6 +449,8 @@ export default function HomePage() {
 
 
 
+      {/* ── SECTION 7: COMPREHENSIVE FOOTER ─────────────────────────────────── */}
+      <SharedFooter />
     </div>
   )
 }

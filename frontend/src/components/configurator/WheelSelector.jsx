@@ -90,7 +90,9 @@ export default function WheelSelector({
       <div className="flex items-center justify-between pb-1">
         <div className="flex items-center gap-2">
           <span className="material-symbols-outlined text-sm text-[#6091C3]">adjust</span>
-          <h4 className="text-xs font-['Montserrat'] font-bold uppercase tracking-wider text-white">
+          <h4 className={`text-xs font-['Montserrat'] font-bold uppercase tracking-wider ${
+            isDark ? 'text-white' : 'text-slate-900'
+          }`}>
             1. Wheels & Rims
           </h4>
         </div>
@@ -136,8 +138,12 @@ export default function WheelSelector({
           onClick={() => onSelectWheel?.(null)}
           className={`w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
             !selectedWheel
-              ? 'bg-[#0213B2]/15 border-[#0213B2] ring-1 ring-[#0213B2]/60 shadow-lg shadow-[#0213B2]/10'
-              : 'bg-white/[0.03] border-white/10 hover:border-white/25 hover:bg-white/[0.06]'
+              ? isDark
+                ? 'border-[#3B82F6] bg-[#0213B2]/25 ring-1 ring-[#3B82F6]/60 shadow-lg shadow-[#0213B2]/15'
+                : 'border-2 border-[#0213B2] bg-blue-50/90 ring-1 ring-[#0213B2]/30 shadow-md'
+              : isDark
+                ? 'border-white/15 bg-white/[0.04] hover:border-white/30 hover:bg-white/[0.08]'
+                : 'border border-slate-300 bg-slate-50/70 hover:border-slate-400 hover:bg-white shadow-xs'
           }`}
         >
           <div className="w-[72px] h-[72px] rounded-lg bg-black/50 border border-white/10 p-1 flex items-center justify-center shrink-0 overflow-hidden">
@@ -153,7 +159,7 @@ export default function WheelSelector({
               <span className="text-[9px] font-mono text-white/50 uppercase font-bold tracking-wider">
                 {activeCar ? `${activeCar.brand} OEM` : 'Factory OEM'}
               </span>
-              <span className="px-1.5 py-0.5 rounded text-[8px] font-mono font-bold bg-[#DCFCE7]/15 text-[#16A34A] border border-[#16A34A]/30">
+              <span className="px-1.5 py-0.5 rounded text-[8px] font-mono font-bold bg-[#DCFCE7]/20 text-[#16A34A] border border-[#16A34A]/30">
                 Stock Fitment
               </span>
             </div>
@@ -171,7 +177,11 @@ export default function WheelSelector({
           </div>
 
           <div className="shrink-0 pl-0.5">
-            <span className={`material-symbols-outlined text-lg ${!selectedWheel ? 'text-[#6091C3]' : 'text-white/20'}`}>
+            <span className={`material-symbols-outlined text-lg ${
+              !selectedWheel
+                ? isDark ? 'text-[#6091C3]' : 'text-[#0213B2]'
+                : isDark ? 'text-white/20' : 'text-slate-400'
+            }`}>
               {!selectedWheel ? 'radio_button_checked' : 'radio_button_unchecked'}
             </span>
           </div>
@@ -193,11 +203,17 @@ export default function WheelSelector({
               onClick={() => onSelectWheel?.(isThisSelected ? null : wheel)}
               className={`w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
                 isThisSelected
-                  ? 'bg-[#0213B2]/15 border-[#0213B2] ring-1 ring-[#0213B2]/60 shadow-lg shadow-[#0213B2]/10'
-                  : 'bg-white/[0.03] border-white/10 hover:border-white/25 hover:bg-white/[0.06]'
+                  ? isDark
+                    ? 'border-[#3B82F6] bg-[#0213B2]/25 ring-1 ring-[#3B82F6]/60 shadow-lg shadow-[#0213B2]/15'
+                    : 'border-2 border-[#0213B2] bg-blue-50/90 ring-1 ring-[#0213B2]/30 shadow-md'
+                  : isDark
+                    ? 'border-white/15 bg-white/[0.04] hover:border-white/30 hover:bg-white/[0.08]'
+                    : 'border border-slate-300 bg-slate-50/70 hover:border-slate-400 hover:bg-white shadow-xs'
               }`}
             >
-              <div className="w-[72px] h-[72px] rounded-lg bg-black/50 border border-white/10 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+              <div className={`w-[72px] h-[72px] rounded-lg border p-1 flex items-center justify-center shrink-0 overflow-hidden ${
+                isDark ? 'bg-black/50 border-white/15' : 'bg-white border-slate-200'
+              }`}>
                 <img
                   src={thumbSrc}
                   alt={wheel.name || wheel.partName}
@@ -230,7 +246,11 @@ export default function WheelSelector({
                 </div>
               </div>
               <div className="shrink-0 pl-0.5">
-                <span className={`material-symbols-outlined text-lg ${isThisSelected ? 'text-[#6091C3]' : 'text-white/20'}`}>
+                <span className={`material-symbols-outlined text-lg ${
+                  isThisSelected
+                    ? isDark ? 'text-[#6091C3]' : 'text-[#0213B2]'
+                    : isDark ? 'text-white/20' : 'text-slate-400'
+                }`}>
                   {isThisSelected ? 'radio_button_checked' : 'radio_button_unchecked'}
                 </span>
               </div>

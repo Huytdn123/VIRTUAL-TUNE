@@ -21,13 +21,14 @@ function getWingPriceUsd(wing) {
 /**
  * SpoilerSelector - Image-First 2D Visual Product Cards for Rear Spoiler & Wing (Group 3)
  * Strictly contains rear spoilers, GT wings, and aero wing packages.
- * Includes Vorsteiner Aero Carbon Wing Package and Big Country Labs Style GT Wing.
+ * Includes Carbon Aero GT Wing and GT3 Carbon Aero Wing.
  */
 export default function SpoilerSelector({
   partsCatalog = [],
   activeCar = null,
   selectedSpoiler,
   onToggleSpoiler,
+  isDark = true,
 }) {
   const isBmwF30 = activeCar?.slug === 'bmw-320i-f30' || activeCar?.slug?.includes('bmw')
 
@@ -49,14 +50,14 @@ export default function SpoilerSelector({
     brand: 'Track Aerodynamics'
   }
 
-  // Vorsteiner Aero Carbon Wing & Diffuser package (classified under Rear Spoiler & Wing)
-  const vorsteinerPart = partsCatalog.find(p => p.sku === 'VOR-CF-AERO-992') || {
+  // GT3 Carbon Aero Wing (replaces Vorsteiner option)
+  const gt3WingPart = partsCatalog.find(p => p.sku === 'VOR-CF-AERO-992') || {
     sku: 'VOR-CF-AERO-992',
-    name: 'Vorsteiner Aero Carbon Wing & Rear Diffuser Package',
-    partName: 'Vorsteiner Aero Carbon Wing & Rear Diffuser Package',
+    name: 'GT3 Carbon Aero Wing',
+    partName: 'GT3 Carbon Aero Wing',
     priceUsd: 5800,
-    imageUrl: '/images/vorsteiner-carbon-aero.jpg',
-    brand: 'Vorsteiner USA'
+    imageUrl: '/images/gt3-carbon-wing.jpg',
+    brand: 'GT3 AERODYNAMICS'
   }
 
   const wingOptions = isBmwF30
@@ -68,11 +69,15 @@ export default function SpoilerSelector({
       <div className="flex items-center justify-between pb-1">
         <div className="flex items-center gap-2">
           <span className="material-symbols-outlined text-sm text-[#6091C3]">air</span>
-          <h4 className="text-xs font-['Montserrat'] font-bold uppercase tracking-wider text-white">
+          <h4 className={`text-xs font-['Montserrat'] font-bold uppercase tracking-wider ${
+            isDark ? 'text-white' : 'text-slate-900'
+          }`}>
             3. Rear Spoiler & Wing
           </h4>
         </div>
-        <span className="text-[10px] font-mono text-white/50">Track Downforce Wing</span>
+        <span className={`text-[10px] font-mono ${isDark ? 'text-white/50' : 'text-slate-500'}`}>
+          Track Downforce Wing
+        </span>
       </div>
 
       <div className="grid grid-cols-1 gap-2">
@@ -80,7 +85,8 @@ export default function SpoilerSelector({
           const isThisChecked = Boolean(
             selectedSpoiler &&
             (selectedSpoiler === wing.sku ||
-             (wing.sku === 'GEN-GTWING-F458' && selectedSpoiler === 'big-country-labs-style-wing'))
+             (wing.sku === 'GEN-GTWING-F458' && selectedSpoiler === 'big-country-labs-style-wing') ||
+             (wing.sku === 'VOR-CF-AERO-992' && (selectedSpoiler === 'VOR-CF-AERO-992' || selectedSpoiler === 'gt3-carbon-aero-wing')))
           )
 
           const wingImage = getWingImageUrl(wing)
@@ -94,12 +100,21 @@ export default function SpoilerSelector({
               onClick={() => onToggleSpoiler?.(wing)}
               className={`w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
                 isThisChecked
-                  ? 'bg-[#0213B2]/15 border-[#0213B2] ring-1 ring-[#0213B2]/60 shadow-lg shadow-[#0213B2]/10'
-                  : 'bg-white/[0.03] border-white/10 hover:border-white/25 hover:bg-white/[0.06]'
+                  ? isDark
+                    ? 'border-2 border-[#3B82F6] bg-[#0213B2]/25 ring-2 ring-[#3B82F6]/50 shadow-lg shadow-[#0213B2]/15'
+                    : 'border-2 border-[#0213B2] bg-blue-50/95 ring-2 ring-[#0213B2]/30 shadow-md'
+                  : isDark
+                    ? 'border border-white/15 bg-white/[0.04] hover:border-white/30 hover:bg-white/[0.08]'
+                    : 'border-2 border-slate-300/90 bg-white hover:border-slate-400 hover:bg-slate-50/80 shadow-xs'
               }`}
             >
               {/* 2D Product Thumbnail */}
-              <div className="w-[72px] h-[72px] rounded-lg bg-black/50 border border-white/10 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+              <div
+                data-preserve-white="true"
+                className={`w-[72px] h-[72px] rounded-lg border-2 p-1 flex items-center justify-center shrink-0 overflow-hidden ${
+                  isDark ? 'bg-black/50 border-white/15' : 'bg-white border-slate-300 shadow-2xs'
+                }`}
+              >
                 <img
                   src={wingImage}
                   alt={wing.name || wing.partName}
@@ -110,8 +125,10 @@ export default function SpoilerSelector({
               {/* Details */}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
-                  <span className="text-[9px] font-mono text-[#6091C3] uppercase font-bold tracking-wider">
-                    {wing.brand || 'Track Spec'}
+                  <span className={`text-[10px] font-mono uppercase font-black tracking-wider ${
+                    isDark ? 'text-[#6091C3]' : 'text-[#0213B2]'
+                  }`}>
+                    {wing.brand || 'GT3 AERODYNAMICS'}
                   </span>
                   <span className="px-1.5 py-0.5 rounded text-[8px] font-mono font-bold bg-[#DCFCE7]/15 text-[#16A34A] border border-[#16A34A]/30">
                     {wing.sku === 'MP-DUCKTAIL-F30' ? 'OEM+ Ducktail' : 'Track Wing'}
@@ -132,7 +149,11 @@ export default function SpoilerSelector({
 
               {/* Checkbox State */}
               <div className="shrink-0 pl-0.5">
-                <span className={`material-symbols-outlined text-lg ${isThisChecked ? 'text-[#6091C3]' : 'text-white/20'}`}>
+                <span className={`material-symbols-outlined text-xl ${
+                  isThisChecked
+                    ? isDark ? 'text-[#6091C3]' : 'text-[#0213B2]'
+                    : isDark ? 'text-white/20' : 'text-slate-400'
+                }`}>
                   {isThisChecked ? 'check_box' : 'check_box_outline_blank'}
                 </span>
               </div>

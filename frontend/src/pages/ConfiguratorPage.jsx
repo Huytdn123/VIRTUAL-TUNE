@@ -545,6 +545,7 @@ function copyShareUrlToClipboard(shareCode, setCopiedLink) {
 export default function ConfiguratorPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const { isDark } = useTheme()
   const orbitRef = useRef()
   const canvasDomRef = useRef(null)
 
@@ -971,24 +972,24 @@ export default function ConfiguratorPage() {
       />
 
       <SaveBuildModal
-        isOpen={showSaveModal}
-        onClose={() => setShowSaveModal(false)}
+        isOpen={persistence.showSaveModal}
+        onClose={() => persistence.setShowSaveModal(false)}
         activeCar={activeCar}
-        savedBuildData={savedBuildData}
-        buildNameInput={buildNameInput}
-        onBuildNameChange={setBuildNameInput}
-        onSaveBuild={handleSaveBuild}
-        savingBuild={savingBuild}
+        savedBuildData={persistence.savedBuildData}
+        buildNameInput={persistence.buildNameInput}
+        onBuildNameChange={persistence.setBuildNameInput}
+        onSaveBuild={persistence.handleSaveBuild}
+        savingBuild={persistence.savingBuild}
         totalEstimatedCost={totalEstimatedCost}
-        bodyColor={bodyColor}
-        selectedBody={selectedBody}
-        interiorColor={interiorColor}
-        selectedInterior={selectedInterior}
-        selectedWheel={selectedWheel}
-        selectedSpoiler={selectedSpoiler}
-        copiedLink={copiedLink}
-        onCopyShareLink={handleCopyShareLink}
-        isCurrentConfigSaved={isCurrentConfigSaved}
+        bodyColor={buildConfig.bodyColor}
+        selectedBody={buildConfig.selectedBody}
+        interiorColor={buildConfig.interiorColor}
+        selectedInterior={buildConfig.selectedInterior}
+        selectedWheel={buildConfig.selectedWheel}
+        selectedSpoiler={buildConfig.selectedSpoiler}
+        copiedLink={persistence.copiedLink}
+        onCopyShareLink={persistence.handleCopyShareLink}
+        isCurrentConfigSaved={persistence.isCurrentConfigSaved}
         onCreateNewCode={() => {
           setSavedBuildData(null)
           setBuildNameInput(`${activeCar.brand} ${activeCar.model} Custom Tune (New)`)

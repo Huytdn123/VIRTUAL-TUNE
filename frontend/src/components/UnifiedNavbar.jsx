@@ -3,6 +3,9 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
 import ThemeToggle from './ThemeToggle'
+import NavbarNotifications from './navbar/NavbarNotifications'
+import NavbarUserMenu from './navbar/NavbarUserMenu'
+import NavbarMobileDrawer from './navbar/NavbarMobileDrawer'
 
 const logoImg = '/images/logo.jpg'
 
@@ -549,7 +552,7 @@ function MobileNavDrawer({ filteredGroups, currentPath, currentUser, isDark, tok
 export default function UnifiedNavbar() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { currentUser, role, logout, setLoginModalOpen } = useAuth()
+  const { currentUser, role, logout, setLoginModalOpen, openLoginModal } = useAuth()
   const { isDark } = useTheme()
   const [activeDropdown, setActiveDropdown] = useState(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)

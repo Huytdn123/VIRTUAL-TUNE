@@ -20,7 +20,6 @@ import com.virtualtune.repository.WorkOrderRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -150,10 +149,11 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     public void run(String... args) {
         try {
-            seedDatabase();
-            seedCars();
-            syncTestAccounts();
-            seedQuotationsAndWorkOrders();
+            userAndGarageSeeder.seed();
+            partCatalogSeeder.seed();
+            carFleetSeeder.seed();
+            userAndGarageSeeder.syncAccounts();
+            buildAndOrderSeeder.seed();
         } catch (Exception e) {
             log.warn("DataInitializer notice: {}", e.getMessage());
         }
