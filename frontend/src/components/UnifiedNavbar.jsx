@@ -29,13 +29,6 @@ export const NAVIGATION_GROUPS = [
         icon: 'view_in_ar',
         badge: 'Core 3D',
       },
-      {
-        path: '/sales',
-        label: 'Showroom Sales',
-        desc: 'Interactive client presentation & sales consultation',
-        icon: 'tablet_mac',
-        badge: 'Showroom',
-      },
     ],
   },
   {
@@ -97,8 +90,8 @@ export const NAVIGATION_GROUPS = [
 ]
 
 const ROLE_ALLOWED_PATHS = {
-  GUEST: ['/cars', '/configurator', '/sales', '/warranty', '/shop'],
-  CAR_OWNER: ['/cars', '/configurator', '/sales', '/quotation', '/warranty', '/shop'],
+  GUEST: ['/cars', '/configurator', '/warranty', '/shop'],
+  CAR_OWNER: ['/cars', '/configurator', '/quotation', '/warranty', '/shop'],
   LEAD_TECHNICIAN: ['/cars', '/configurator', '/fitment', '/shop', '/inventory', '/warranty', '/dashboard'],
 }
 

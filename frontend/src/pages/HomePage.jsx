@@ -1,5 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
+import SharedFooter from '../components/common/SharedFooter'
 
 /**
  * HomePage - Virtual Tune Landing Experience & Engineering Ecosystem.

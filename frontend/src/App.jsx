@@ -10,7 +10,6 @@ import PageLoadingFallback from './components/PageLoadingFallback'
 import HomePage from './pages/HomePage'
 import CarsCatalogPage from './pages/CarsCatalogPage'
 import ConfiguratorPage from './pages/ConfiguratorPage'
-import SalesWorkspacePage from './pages/SalesWorkspacePage'
 import FitmentMatrixPage from './pages/FitmentMatrixPage'
 import GarageDashboardPage from './pages/GarageDashboardPage'
 import QuotationInvoicePage from './pages/QuotationInvoicePage'
@@ -147,7 +146,7 @@ function InteractiveAppWrapper() {
           <Route path="/" element={<HomePage />} />
           <Route path="/cars" element={<CarsCatalogPage />} />
           <Route path="/configurator" element={<ConfiguratorPage />} />
-          <Route path="/sales" element={<SalesWorkspacePage />} />
+          <Route path="/sales" element={<Navigate to="/configurator" replace />} />
           <Route path="/shop" element={<PartsStorePage />} />
           <Route path="/warranty" element={<ModificationWarrantyPage />} />
           <Route path="/knowledge" element={<KnowledgeHubPage />} />

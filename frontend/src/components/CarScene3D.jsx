@@ -1,4 +1,4 @@
-import { useRef, useEffect, useMemo } from 'react'
+import React, { useRef, useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF, MeshReflectorMaterial, ContactShadows, Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'

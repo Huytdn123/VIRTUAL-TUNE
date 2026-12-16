@@ -54,6 +54,7 @@ export default function WheelSelector({
   wheelFinish = 'GLOSS_BLACK',
   onSelectWheel,
   onWheelFinishChange,
+  isDark = true,
 }) {
   const isF30 = activeCar?.slug === 'bmw-320i-f30'
   const carPcd = activeCar?.stockBoltPattern || '5x114.3'
