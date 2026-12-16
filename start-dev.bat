@@ -42,6 +42,11 @@ if "%FOUND_JDK25%"=="" (
         if exist "%%i\bin\java.exe" set "FOUND_JDK25=%%i"
     )
 )
+if "%FOUND_JDK25%"=="" (
+    for /d %%i in ("%USERPROFILE%\.jdks\*25*") do (
+        if exist "%%i\bin\java.exe" set "FOUND_JDK25=%%i"
+    )
+)
 
 :: 3. Kiem tra tu Registry
 if "%FOUND_JDK25%"=="" (
@@ -224,7 +229,7 @@ if not "%BE_PORT%"=="8080" (
 :: Kiem tra cong Frontend (Mac dinh 5173)
 set "FE_PORT=5173"
 :LOOP_FE_PORT
-netstat -ano | findstr ":%FE_PORT%" | findstr "LISTENING" >nul 2>nul
+netstat -ano -p TCP | findstr /r ":%FE_PORT% " | findstr "LISTENING" >nul 2>nul
 if not errorlevel 1 (
     echo [CANH BAO] Cong Frontend %FE_PORT% dang bi chiem boi ung dung khac!
     set /a FE_PORT+=1
@@ -242,10 +247,13 @@ if not "%FE_PORT%"=="5173" (
 :START_SERVICES
 echo.
 echo [1/2] Dang mo cua so Backend Spring Boot (Java 25 - Port %BE_PORT%)...
-start "Virtual Tune - Backend (Spring Boot :%BE_PORT%)" /D "%~dp0backend" cmd /k "set \"JAVA_HOME=%JAVA_HOME%\" && set \"PATH=%JAVA_HOME%\bin;%%PATH%%\" && set \"SERVER_PORT=%BE_PORT%\" && echo [*] Dang khoi dong Spring Boot Backend tren cong %BE_PORT%... && mvnw.cmd compile exec:java -Dserver.port=%BE_PORT%"
+set "SERVER_PORT=%BE_PORT%"
+start "Virtual Tune - Backend (Spring Boot :%BE_PORT%)" /D "%~dp0backend" cmd /k "echo [*] Dang khoi dong Spring Boot Backend tren cong %BE_PORT%... && call mvnw.cmd compile exec:java -Dserver.port=%BE_PORT%"
 
 echo [2/2] Dang mo cua so Frontend React Vite (React 19 - Port %FE_PORT%)...
-start "Virtual Tune - Frontend (React Vite :%FE_PORT%)" /D "%~dp0frontend" cmd /k "set \"PATH=%PATH%\" && set \"VITE_PORT=%FE_PORT%\" && set \"VITE_BACKEND_PORT=%BE_PORT%\" && echo [*] Dang khoi dong Vite Dev Server tren cong %FE_PORT% (Proxy toi Backend :%BE_PORT%)... && npm run dev -- --port %FE_PORT%"
+set "VITE_PORT=%FE_PORT%"
+set "VITE_BACKEND_PORT=%BE_PORT%"
+start "Virtual Tune - Frontend (React Vite :%FE_PORT%)" /D "%~dp0frontend" cmd /k "echo [*] Dang khoi dong Vite Dev Server tren cong %FE_PORT% (Proxy toi Backend :%BE_PORT%)... && npm run dev -- --port %FE_PORT%"
 
 echo.
 echo =========================================================================

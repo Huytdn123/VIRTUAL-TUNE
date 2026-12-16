@@ -15,12 +15,22 @@ export default function ColorSelector({
   selectedInterior,
   selectedGlass,
   bodyColor,
+  bodyFinish = 'Metallic',
   onBodyColorChange,
+  onBodyFinishChange,
   onRimColorChange,
   onInteriorColorChange,
   onGlassColorChange,
   onCustomBodyColorChange,
 }) {
+  const PAINT_FINISHES = [
+    { id: 'Gloss', label: 'Gloss' },
+    { id: 'Metallic', label: 'Metallic' },
+    { id: 'Pearl', label: 'Pearl' },
+    { id: 'Satin', label: 'Satin' },
+    { id: 'Matte', label: 'Matte' },
+  ]
+
   return (
     <div className="space-y-3">
       {/* Body Color */}
@@ -29,18 +39,18 @@ export default function ColorSelector({
           <div>
             <h3 className="text-[10px] font-black uppercase tracking-widest text-white/50">Body Paint</h3>
             <p className="text-xs font-bold text-white leading-tight">{selectedBody?.name}</p>
-            <p className="text-[9px] font-mono text-white/30">{selectedBody?.finish} · {selectedBody?.hex}</p>
+            <p className="text-[9px] font-mono text-white/30">{bodyFinish || selectedBody?.finish} · {bodyColor || selectedBody?.hex}</p>
           </div>
           <div
             className="w-8 h-8 rounded-lg border-2 border-white/20 shadow-md shrink-0"
-            style={{ backgroundColor: selectedBody?.hex }}
+            style={{ backgroundColor: bodyColor || selectedBody?.hex }}
           />
         </div>
         <div className="grid grid-cols-4 gap-1.5">
           {bodyColors.map(c => (
             <button
               key={c.hex}
-              onClick={() => onBodyColorChange && onBodyColorChange(c)}
+              onClick={() => onBodyColorChange?.(c)}
               title={c.name}
               className={`relative h-7 rounded-md transition-all duration-150 ${
                 selectedBody?.hex === c.hex
@@ -57,6 +67,34 @@ export default function ColorSelector({
             </button>
           ))}
         </div>
+
+        {/* Paint Finish Presets */}
+        {onBodyFinishChange && (
+          <div className="mt-2">
+            <span className="text-[9px] font-black uppercase tracking-widest text-white/35 block mb-1">
+              Paint Finish
+            </span>
+            <div className="grid grid-cols-5 gap-1">
+              {PAINT_FINISHES.map(fin => {
+                const isActive = (bodyFinish || 'METALLIC').toUpperCase() === fin.id
+                return (
+                  <button
+                    key={fin.id}
+                    type="button"
+                    onClick={() => onBodyFinishChange(fin.id)}
+                    className={`py-1 rounded-md text-[9.5px] font-bold transition-all border ${
+                      isActive
+                        ? 'bg-primary/25 border-primary text-white shadow-sm'
+                        : 'bg-white/[0.03] border-white/10 text-white/55 hover:text-white hover:border-white/25'
+                    }`}
+                  >
+                    {fin.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="h-px bg-white/6" />
@@ -77,7 +115,7 @@ export default function ColorSelector({
           {rimColors.map(c => (
             <button
               key={c.hex}
-              onClick={() => onRimColorChange && onRimColorChange(c)}
+              onClick={() => onRimColorChange?.(c)}
               title={c.name}
               className={`flex-1 h-6 rounded-md transition-all ${
                 selectedRim?.hex === c.hex
@@ -109,7 +147,7 @@ export default function ColorSelector({
           {interiorColors.map(c => (
             <button
               key={c.hex}
-              onClick={() => onInteriorColorChange && onInteriorColorChange(c)}
+              onClick={() => onInteriorColorChange?.(c)}
               title={`${c.name} (${c.finish})`}
               className={`h-7 rounded-md transition-all relative ${
                 selectedInterior?.hex === c.hex
@@ -146,7 +184,7 @@ export default function ColorSelector({
           {glassColors.map(c => (
             <button
               key={c.hex}
-              onClick={() => onGlassColorChange && onGlassColorChange(c)}
+              onClick={() => onGlassColorChange?.(c)}
               title={c.name}
               className={`flex-1 h-6 rounded-md transition-all ${
                 selectedGlass?.hex === c.hex
@@ -166,7 +204,7 @@ export default function ColorSelector({
           <input
             type="color"
             value={bodyColor}
-            onChange={e => onCustomBodyColorChange && onCustomBodyColorChange(e.target.value)}
+            onChange={e => onCustomBodyColorChange?.(e.target.value)}
             className="w-7 h-7 rounded border border-white/20 cursor-pointer bg-transparent"
           />
           <div className="flex-1">
@@ -176,7 +214,7 @@ export default function ColorSelector({
               onChange={e => {
                 const val = e.target.value
                 if (/^#[0-9a-fA-F]{6}$/.test(val)) {
-                  onCustomBodyColorChange && onCustomBodyColorChange(val)
+                  onCustomBodyColorChange?.(val)
                 }
               }}
               className="w-full bg-white/5 border border-white/10 rounded px-2.5 py-1 text-xs font-mono text-white/70 focus:outline-none focus:border-primary"

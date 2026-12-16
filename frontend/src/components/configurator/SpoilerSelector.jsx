@@ -1,5 +1,23 @@
 import React from 'react'
 
+const WING_SUBTITLE_MAP = {
+  'VOR-CF-AERO-992': 'Carbon Wing Blade + Rear Diffuser',
+  'MP-DUCKTAIL-F30': 'Pre-preg Dry Carbon · F30 Decklid Lip',
+}
+
+function getWingImageUrl(wing) {
+  if (wing.imageUrl) return wing.imageUrl
+  return wing.sku === 'GEN-GTWING-F458'
+    ? '/images/carbon-gt-wing.jpg'
+    : '/images/vorsteiner-carbon-aero.jpg'
+}
+
+function getWingPriceUsd(wing) {
+  if (wing.priceUsd) return wing.priceUsd
+  if (wing.priceVnd) return Math.round(wing.priceVnd / 25000)
+  return 2450
+}
+
 /**
  * SpoilerSelector - Image-First 2D Visual Product Cards for Rear Spoiler & Wing (Group 3)
  * Strictly contains rear spoilers, GT wings, and aero wing packages.
@@ -7,9 +25,21 @@ import React from 'react'
  */
 export default function SpoilerSelector({
   partsCatalog = [],
+  activeCar = null,
   selectedSpoiler,
   onToggleSpoiler,
 }) {
+  const isBmwF30 = activeCar?.slug === 'bmw-320i-f30' || activeCar?.slug?.includes('bmw')
+
+  const mpDucktailPart = partsCatalog.find(p => p.sku === 'MP-DUCKTAIL-F30') || {
+    sku: 'MP-DUCKTAIL-F30',
+    name: 'BMW M-Performance Carbon Trunk Lip Spoiler (F30)',
+    partName: 'BMW M-Performance Carbon Trunk Lip Spoiler (F30)',
+    priceUsd: 1140,
+    imageUrl: '/images/carbon-aero-package.jpg',
+    brand: 'BMW M Performance'
+  }
+
   const gtWingPart = partsCatalog.find(p => p.sku === 'GEN-GTWING-F458') || {
     sku: 'GEN-GTWING-F458',
     name: 'Carbon Aero GT Wing',
@@ -29,7 +59,9 @@ export default function SpoilerSelector({
     brand: 'Vorsteiner USA'
   }
 
-  const wingOptions = [gtWingPart, vorsteinerPart]
+  const wingOptions = isBmwF30
+    ? [mpDucktailPart, gtWingPart]
+    : [gtWingPart, vorsteinerPart]
 
   return (
     <div className="space-y-2.5">
@@ -51,11 +83,16 @@ export default function SpoilerSelector({
              (wing.sku === 'GEN-GTWING-F458' && selectedSpoiler === 'big-country-labs-style-wing'))
           )
 
+          const wingImage = getWingImageUrl(wing)
+          const wingSubtitle = WING_SUBTITLE_MAP[wing.sku] || 'Carbon Airfoil · Twin Uprights'
+          const wingPriceUsd = getWingPriceUsd(wing)
+
           return (
-            <div
+            <button
+              type="button"
               key={wing.sku}
-              onClick={() => onToggleSpoiler && onToggleSpoiler(wing)}
-              className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
+              onClick={() => onToggleSpoiler?.(wing)}
+              className={`w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
                 isThisChecked
                   ? 'bg-[#0213B2]/15 border-[#0213B2] ring-1 ring-[#0213B2]/60 shadow-lg shadow-[#0213B2]/10'
                   : 'bg-white/[0.03] border-white/10 hover:border-white/25 hover:bg-white/[0.06]'
@@ -64,7 +101,7 @@ export default function SpoilerSelector({
               {/* 2D Product Thumbnail */}
               <div className="w-[72px] h-[72px] rounded-lg bg-black/50 border border-white/10 p-1 flex items-center justify-center shrink-0 overflow-hidden">
                 <img
-                  src={wing.imageUrl || (wing.sku === 'GEN-GTWING-F458' ? '/images/carbon-gt-wing.jpg' : '/images/vorsteiner-carbon-aero.jpg')}
+                  src={wingImage}
                   alt={wing.name || wing.partName}
                   className="w-full h-full object-contain"
                 />
@@ -77,20 +114,18 @@ export default function SpoilerSelector({
                     {wing.brand || 'Track Spec'}
                   </span>
                   <span className="px-1.5 py-0.5 rounded text-[8px] font-mono font-bold bg-[#DCFCE7]/15 text-[#16A34A] border border-[#16A34A]/30">
-                    Track Wing
+                    {wing.sku === 'MP-DUCKTAIL-F30' ? 'OEM+ Ducktail' : 'Track Wing'}
                   </span>
                 </div>
-                <h5 className="text-xs font-['Montserrat'] font-bold text-white leading-snug truncate" title={wing.name || wing.partName}>
+                <span className="block text-xs font-['Montserrat'] font-bold text-white leading-snug truncate" title={wing.name || wing.partName}>
                   {wing.name || wing.partName}
-                </h5>
-                <p className="text-[9.5px] text-white/40 font-mono mt-0.5 truncate">
-                  {wing.sku === 'VOR-CF-AERO-992'
-                    ? 'Carbon Wing Blade + Rear Diffuser'
-                    : 'Carbon Airfoil · Twin Uprights'}
-                </p>
+                </span>
+                <span className="block text-[9.5px] text-white/40 font-mono mt-0.5 truncate">
+                  {wingSubtitle}
+                </span>
                 <div className="mt-1 flex items-center justify-between">
                   <span className={`text-xs font-mono font-bold ${isThisChecked ? 'text-[#6091C3]' : 'text-white/80'}`}>
-                    +${(wing.priceUsd || (wing.priceVnd ? Math.round(wing.priceVnd / 25000) : 2450)).toLocaleString()} USD
+                    +${wingPriceUsd.toLocaleString()} USD
                   </span>
                 </div>
               </div>
@@ -101,7 +136,7 @@ export default function SpoilerSelector({
                   {isThisChecked ? 'check_box' : 'check_box_outline_blank'}
                 </span>
               </div>
-            </div>
+            </button>
           )
         })}
       </div>

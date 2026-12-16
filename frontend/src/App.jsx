@@ -7,11 +7,11 @@ import LoginModal from './components/LoginModal'
 import ProtectedRoute from './components/ProtectedRoute'
 
 import HomePage from './pages/HomePage'
+import CarsCatalogPage from './pages/CarsCatalogPage'
 import ConfiguratorPage from './pages/ConfiguratorPage'
 import SalesWorkspacePage from './pages/SalesWorkspacePage'
 import FitmentMatrixPage from './pages/FitmentMatrixPage'
 import GarageDashboardPage from './pages/GarageDashboardPage'
-import InventoryProcurementPage from './pages/InventoryProcurementPage'
 import QuotationInvoicePage from './pages/QuotationInvoicePage'
 import ModificationWarrantyPage from './pages/ModificationWarrantyPage'
 import GarageProfilePage from './pages/GarageProfilePage'
@@ -26,9 +26,50 @@ function LoginRedirect() {
   const navigate = useNavigate()
   useEffect(() => {
     setLoginModalOpen(true)
-    navigate('/', { replace: true })
+    void navigate('/', { replace: true })
   }, [setLoginModalOpen, navigate])
   return null
+}
+
+const GLOBAL_ROUTE_RULES = [
+  { path: '/configurator', keywords: ['try configurator', 'cad configurator', 'launch 3d', 'start customizing', '3d config', 'cad staging', '3d studio'] },
+  { path: '/sales', keywords: ['request demo', 'showroom', 'consultation', 'schedule live demo', 'sales mode', 'client consultation'] },
+  { path: '/fitment', keywords: ['fitment engine', 'fitment matrix', 'fitment check', 'b2b fitment', 'compliance', 'compatibility', 'caliper clearance', 'tüv road legal'] },
+  { path: '/shop', keywords: ['cửa hàng', 'store', 'phụ tùng', 'mua sắm', 'b2b store', 'bay dispatch', 'work order', 'dispatch', 'shop floor bay'] },
+  { path: '/inventory', keywords: ['inventory', 'procurement', 'parts stock', 'b2b replenishment', 'reorder', 'order parts', 'sku catalog'] },
+  { path: '/quotation', keywords: ['generate quote', 'proceed to quote', 'quotations', 'invoice', 'pricing', 'quotes & margin', 'calculate roi'] },
+  { path: '/warranty', keywords: ['warranty', 'modification record', 'qr certificate', 'build passport'] },
+  { path: '/dashboard', keywords: ['garage workspace', 'garage dashboard', 'operations dashboard', 'dashboard', 'revenue report'] },
+  { path: '/profile', keywords: ['garage profile', 'marketplace', 'partner network', 'switch workshop', 'workshop profile'] },
+  { path: '/knowledge', keywords: ['docs', 'knowledge', 'technical support', 'installation guide', 'platform settings'] },
+]
+
+const GLOBAL_TOAST_RULES = [
+  { message: 'Vehicle build specification saved to Virtual Tune Cloud!', keywords: ['save config', 'save spec', 'bookmark'] },
+  { message: 'Preparing 3D CAD (.STEP) and technical engineering package...', keywords: ['export', 'download cad', 'export step'] },
+  { message: 'Generating official B2B commercial invoice printable format...', keywords: ['print quote', 'print invoice'] },
+  { message: 'Viewport camera reset to standard 3/4 front angle!', keywords: ['reset view', 'reset camera'] },
+]
+
+function isGlobalInterceptIgnored(target, pathname, clickable) {
+  if (!(target instanceof Element)) return true
+  if (
+    target.closest('form') ||
+    target.closest('header') ||
+    target.closest('input, textarea, select') ||
+    pathname === '/login' ||
+    pathname.startsWith('/configurator') ||
+    pathname.startsWith('/cars')
+  ) {
+    return true
+  }
+  if (!clickable) return true
+  return (
+    clickable.type === 'submit' ||
+    Boolean(clickable.closest('form')) ||
+    Boolean(clickable.closest('header')) ||
+    'noGlobalIntercept' in clickable.dataset
+  )
 }
 
 function InteractiveAppWrapper() {
@@ -41,215 +82,45 @@ function InteractiveAppWrapper() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [location.pathname])
 
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type })
-    setTimeout(() => setToast(null), 3500)
-  }
-
-  // GLOBAL SMART CLICK HANDLER: Helper navigation for marketing anchors
-  const handleGlobalClick = (e) => {
-    // NEVER intercept form controls, forms, buttons inside forms, navbar items, or on /login
-    if (
-      e.target.closest('form') ||
-      e.target.closest('header') ||
-      e.target.closest('input, textarea, select') ||
-      location.pathname === '/login'
-    ) {
-      return
+  useEffect(() => {
+    const showToast = (message, type = 'success') => {
+      setToast({ message, type })
+      setTimeout(() => setToast(null), 3500)
     }
 
-    const clickable = e.target.closest('a, button, [role="button"]')
-    if (!clickable) return
+    const handleGlobalClick = (e) => {
+      const target = e.target
+      const clickable = target instanceof Element ? target.closest('a, button, [role="button"]') : null
+      if (isGlobalInterceptIgnored(target, location.pathname, clickable)) return
 
-    // Never intercept submit buttons or buttons with data-no-global-intercept
-    if (
-      clickable.type === 'submit' ||
-      clickable.closest('form') ||
-      clickable.closest('header') ||
-      clickable.hasAttribute('data-no-global-intercept')
-    ) {
-      return
-    }
+      const rawText = (clickable.innerText || clickable.textContent || '').trim().toLowerCase()
+      const href = clickable.getAttribute('href')
 
-    const rawText = (clickable.innerText || clickable.textContent || '').trim().toLowerCase()
-    const href = clickable.getAttribute('href')
+      const routeMatch = GLOBAL_ROUTE_RULES.find(rule => rule.keywords.some(kw => rawText.includes(kw)))
+      if (routeMatch) {
+        e.preventDefault()
+        void navigate(routeMatch.path)
+        return
+      }
 
-    // 1. 3D Studio & Configurator shortcuts
-    if (
-      rawText.includes('try configurator') ||
-      rawText.includes('cad configurator') ||
-      rawText.includes('launch 3d') ||
-      rawText.includes('start customizing') ||
-      rawText.includes('3d config') ||
-      rawText.includes('cad staging') ||
-      rawText.includes('3d studio')
-    ) {
-      e.preventDefault()
-      navigate('/configurator')
-      return
+      const toastMatch = GLOBAL_TOAST_RULES.find(rule => rule.keywords.some(kw => rawText.includes(kw)))
+      if (toastMatch) {
+        e.preventDefault()
+        showToast(toastMatch.message)
+        return
+      }
+
+      if (href === '#' || href === '') {
+        e.preventDefault()
+      }
     }
 
-    // 2. Showroom Sales Consultation shortcuts
-    if (
-      rawText.includes('request demo') ||
-      rawText.includes('showroom') ||
-      rawText.includes('consultation') ||
-      rawText.includes('schedule live demo') ||
-      rawText.includes('sales mode') ||
-      rawText.includes('client consultation')
-    ) {
-      e.preventDefault()
-      navigate('/sales')
-      return
-    }
-
-    // 3. Technical Fitment & Compliance shortcuts
-    if (
-      rawText.includes('fitment engine') ||
-      rawText.includes('fitment matrix') ||
-      rawText.includes('fitment check') ||
-      rawText.includes('b2b fitment') ||
-      rawText.includes('compliance') ||
-      rawText.includes('compatibility') ||
-      rawText.includes('caliper clearance') ||
-      rawText.includes('tüv road legal')
-    ) {
-      e.preventDefault()
-      navigate('/fitment')
-      return
-    }
-
-    // 4. Parts Store & B2B Shop shortcuts
-    if (
-      rawText.includes('cửa hàng') ||
-      rawText.includes('store') ||
-      rawText.includes('phụ tùng') ||
-      rawText.includes('mua sắm') ||
-      rawText.includes('b2b store') ||
-      rawText.includes('bay dispatch') ||
-      rawText.includes('work order') ||
-      rawText.includes('dispatch') ||
-      rawText.includes('shop floor bay')
-    ) {
-      e.preventDefault()
-      navigate('/shop')
-      return
-    }
-
-    // 5. Parts Inventory & Procurement shortcuts
-    if (
-      rawText.includes('inventory') ||
-      rawText.includes('procurement') ||
-      rawText.includes('parts stock') ||
-      rawText.includes('b2b replenishment') ||
-      rawText.includes('reorder') ||
-      rawText.includes('order parts') ||
-      rawText.includes('sku catalog')
-    ) {
-      e.preventDefault()
-      navigate('/inventory')
-      return
-    }
-
-    // 6. Quotation & Invoicing shortcuts
-    if (
-      rawText.includes('generate quote') ||
-      rawText.includes('proceed to quote') ||
-      rawText.includes('quotations') ||
-      rawText.includes('invoice') ||
-      rawText.includes('pricing') ||
-      rawText.includes('quotes & margin') ||
-      rawText.includes('calculate roi')
-    ) {
-      e.preventDefault()
-      navigate('/quotation')
-      return
-    }
-
-    // 7. Modification Records & Digital Warranty shortcuts
-    if (
-      rawText.includes('warranty') ||
-      rawText.includes('modification record') ||
-      rawText.includes('qr certificate') ||
-      rawText.includes('build passport')
-    ) {
-      e.preventDefault()
-      navigate('/warranty')
-      return
-    }
-
-    // 8. Garage Operations Dashboard shortcuts
-    if (
-      rawText.includes('garage workspace') ||
-      rawText.includes('garage dashboard') ||
-      rawText.includes('operations dashboard') ||
-      rawText.includes('dashboard') ||
-      rawText.includes('revenue report')
-    ) {
-      e.preventDefault()
-      navigate('/dashboard')
-      return
-    }
-
-    // 9. Workshop Profile & Marketplace shortcuts
-    if (
-      rawText.includes('garage profile') ||
-      rawText.includes('marketplace') ||
-      rawText.includes('partner network') ||
-      rawText.includes('switch workshop') ||
-      rawText.includes('workshop profile')
-    ) {
-      e.preventDefault()
-      navigate('/profile')
-      return
-    }
-
-    // 10. Technical Documentation & Knowledge Hub shortcuts
-    if (
-      rawText.includes('docs') ||
-      rawText.includes('knowledge') ||
-      rawText.includes('technical support') ||
-      rawText.includes('installation guide') ||
-      rawText.includes('platform settings')
-    ) {
-      e.preventDefault()
-      navigate('/knowledge')
-      return
-    }
-
-    // 11. Interactive Actions (Toast Feedback)
-    if (rawText.includes('save config') || rawText.includes('save spec') || rawText.includes('bookmark')) {
-      e.preventDefault()
-      showToast('Vehicle build specification saved to Virtual Tune Cloud!')
-      return
-    }
-    if (rawText.includes('export') || rawText.includes('download cad') || rawText.includes('export step')) {
-      e.preventDefault()
-      showToast('Preparing 3D CAD (.STEP) and technical engineering package...')
-      return
-    }
-    if (rawText.includes('print quote') || rawText.includes('print invoice')) {
-      e.preventDefault()
-      showToast('Generating official B2B commercial invoice printable format...')
-      return
-    }
-    if (rawText.includes('reset view') || rawText.includes('reset camera')) {
-      e.preventDefault()
-      showToast('Viewport camera reset to standard 3/4 front angle!')
-      return
-    }
-
-    // Prevent non-functional '#' jumps
-    if (href === '#' || href === '') {
-      e.preventDefault()
-    }
-  }
+    document.addEventListener('click', handleGlobalClick)
+    return () => document.removeEventListener('click', handleGlobalClick)
+  }, [location.pathname, navigate])
 
   return (
-    <div 
-      className="min-h-screen bg-[#F3F5FA] text-[#111827] flex flex-col font-['Inter',sans-serif]"
-      onClick={handleGlobalClick}
-    >
+    <div className="min-h-screen bg-[#F3F5FA] text-[#111827] flex flex-col font-['Inter',sans-serif]">
       {/* STRICTLY SINGLE UNIFIED NAVBAR */}
       <UnifiedNavbar />
 
@@ -272,6 +143,7 @@ function InteractiveAppWrapper() {
 
           {/* Main Precision Modules with RBAC */}
           <Route path="/" element={<HomePage />} />
+          <Route path="/cars" element={<CarsCatalogPage />} />
           <Route path="/configurator" element={<ConfiguratorPage />} />
           <Route path="/sales" element={<SalesWorkspacePage />} />
           <Route path="/shop" element={<PartsStorePage />} />

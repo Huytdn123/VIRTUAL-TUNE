@@ -26,7 +26,7 @@ client.interceptors.request.use((config) => {
 client.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    if (error.response?.status === 401) {
       // Optional: dispatch event or handle token expiration
     }
     return Promise.reject(error)
@@ -49,6 +49,7 @@ export const normalizeCar = (c) => {
     carId: c.carId,
     brand: c.brand,
     model: c.model,
+    bodyType: c.bodyType || 'Sport Coupé',
     modelPath: c.model3dPath || c.modelPath,
     year: c.yearManufactured || c.year,
     tagline: c.tagline,
@@ -80,9 +81,11 @@ export const carApi = {
 
 const SKU_DEFAULT_IMAGES = {
   'BBS-FIR-992-TITAN': '/images/bbs-fi-r-wheel.jpg',
+  'BBS-CHR-F30-5X120': '/images/bbs-fi-r-wheel.jpg',
   'RAYS-TE37-ULTRA-20': '/images/rays-te37-ultra.jpg',
   'WORK-VSXX-19-F458': '/images/work-vs-xx-wheel.jpg',
   'GEN-GTWING-F458': '/images/carbon-gt-wing.jpg',
+  'MP-DUCKTAIL-F30': '/images/carbon-aero-package.jpg',
   'CARB-AERO-F458': '/images/carbon-aero-package.jpg',
   'AKR-EVO-TITAN-992': '/images/akrapovic-evolution-line.jpg',
   'KW-35271842-V4CS': '/images/kw-v4-clubsport.jpg',

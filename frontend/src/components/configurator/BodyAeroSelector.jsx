@@ -7,9 +7,11 @@ import React from 'react'
  */
 export default function BodyAeroSelector({
   partsCatalog = [],
+  activeCar = null,
   selectedBodykit,
   onToggleBodykit,
 }) {
+  const isF30 = activeCar?.slug === 'bmw-320i-f30'
   // Pure body aero parts (excluding wings/spoilers)
   const aeroPart = partsCatalog.find(
     p => p.sku === 'CARB-AERO-F458' ||
@@ -23,6 +25,11 @@ export default function BodyAeroSelector({
     imageUrl: '/images/carbon-aero-package.jpg',
     material: 'Pre-preg 2x2 Carbon Fiber'
   }
+
+  const displayTitle = isF30 ? 'BMW M-Performance Carbon Aero Kit' : (aeroPart.name || aeroPart.partName)
+  const displayDesc = isF30
+    ? 'Front Splitter · Side Skirts · Mirrors & Diffuser'
+    : 'Front Splitter · Side Skirts · Rear Fins'
 
   const isChecked = Boolean(selectedBodykit)
 
@@ -39,10 +46,11 @@ export default function BodyAeroSelector({
       </div>
 
       <div className="grid grid-cols-1 gap-2">
-        <div
+        <button
+          type="button"
           key={aeroPart.sku}
-          onClick={() => onToggleBodykit && onToggleBodykit(aeroPart)}
-          className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
+          onClick={() => onToggleBodykit?.(aeroPart)}
+          className={`w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
             isChecked
               ? 'bg-[#0213B2]/15 border-[#0213B2] ring-1 ring-[#0213B2]/60 shadow-lg shadow-[#0213B2]/10'
               : 'bg-white/[0.03] border-white/10 hover:border-white/25 hover:bg-white/[0.06]'
@@ -67,12 +75,12 @@ export default function BodyAeroSelector({
                 Aero Extension
               </span>
             </div>
-            <h5 className="text-xs font-['Montserrat'] font-bold text-white leading-snug truncate" title={aeroPart.name || aeroPart.partName}>
-              {aeroPart.name || aeroPart.partName}
-            </h5>
-            <p className="text-[9.5px] text-white/40 font-mono mt-0.5 truncate">
-              Front Splitter · Side Skirts · Rear Fins
-            </p>
+            <span className="block text-xs font-['Montserrat'] font-bold text-white leading-snug truncate" title={displayTitle}>
+              {displayTitle}
+            </span>
+            <span className="block text-[9.5px] text-white/40 font-mono mt-0.5 truncate">
+              {displayDesc}
+            </span>
             <div className="mt-1 flex items-center justify-between">
               <span className={`text-xs font-mono font-bold ${isChecked ? 'text-[#6091C3]' : 'text-white/80'}`}>
                 +${(aeroPart.priceUsd || 3200).toLocaleString()} USD
@@ -86,7 +94,7 @@ export default function BodyAeroSelector({
               {isChecked ? 'check_box' : 'check_box_outline_blank'}
             </span>
           </div>
-        </div>
+        </button>
       </div>
     </div>
   )

@@ -1,13 +1,11 @@
 import React from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
 /**
  * HomePage - SaaS Marketing Platform Landing
  * Virtual Tune Automotive Precision System
  */
 export default function HomePage() {
-  const navigate = useNavigate()
-
   return (
     <div className="bg-background text-on-surface font-body-md antialiased selection:bg-tertiary selection:text-on-tertiary min-h-[calc(100vh-4rem)] flex flex-col flex-1 w-full">
       
@@ -41,6 +39,10 @@ export default function HomePage() {
 <Link className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#E5E8F0] hover:bg-[#D7E1FF] border-2 border-[#0213B2] text-[#0213B2] hover:text-[#0115BC] hover:border-[#0115BC] font-['Montserrat'] font-bold text-xs tracking-wider uppercase transition-all duration-150 active:scale-95 shadow-xs cursor-pointer" to="/configurator">
 <span className="material-symbols-outlined text-lg text-[#0213B2]" data-icon="view_in_ar">view_in_ar</span>
 <span className="">Try Configurator</span>
+</Link>
+<Link className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-white hover:bg-[#F1F5F9] border border-[#BCC7D8] text-[#111827] font-['Montserrat'] font-bold text-xs tracking-wider uppercase transition-all duration-150 active:scale-95 shadow-xs cursor-pointer" to="/cars" data-no-global-intercept="true">
+<span className="material-symbols-outlined text-lg text-[#0213B2]" data-icon="garage_home">garage_home</span>
+<span className="">Browse Garage</span>
 </Link>
 </div><div className="flex flex-wrap gap-2 mb-8"><span className="px-2 py-0.5 rounded bg-[#E5E8F0] border border-[#0213B2]/40 text-[#0213B2] text-[10px] font-mono font-semibold">[3D Configuration Saved]</span><span className="px-2 py-0.5 rounded bg-[#E5E8F0] border border-[#0213B2]/40 text-[#0213B2] text-[10px] font-mono font-semibold">[Quote Generated]</span><span className="px-2 py-0.5 rounded bg-[#E5E8F0] border border-[#0213B2]/40 text-[#0213B2] text-[10px] font-mono font-semibold">[Compatibility Verified]</span><span className="px-2 py-0.5 rounded bg-[#E5E8F0] border border-[#0213B2]/40 text-[#0213B2] text-[10px] font-mono font-semibold">[Warranty Tracked]</span><span className="px-2 py-0.5 rounded bg-[#E5E8F0] border border-[#0213B2]/40 text-[#0213B2] text-[10px] font-mono font-semibold">[Work Order Ready]</span><span className="px-2 py-0.5 rounded bg-[#D7E1FF] border border-[#BCC7D8] text-[#06169B] text-[10px] font-mono font-semibold">[360° Preview]</span><span className="px-2 py-0.5 rounded bg-[#D7E1FF] border border-[#BCC7D8] text-[#06169B] text-[10px] font-mono font-semibold">[Real-time 3D]</span><span className="px-2 py-0.5 rounded bg-[#D7E1FF] border border-[#BCC7D8] text-[#06169B] text-[10px] font-mono font-semibold">[Auto-Quote Ready]</span><span className="px-2 py-0.5 rounded bg-[#D7E1FF] border border-[#BCC7D8] text-[#06169B] text-[10px] font-mono font-semibold">[Legal-Check Passed]</span></div>
 
@@ -82,7 +84,12 @@ export default function HomePage() {
 </div>
 
 <div className="relative w-full aspect-video rounded overflow-hidden bg-slate-900">
-<img className="w-full h-full object-cover" data-alt="A cutting-edge hypercar in an atmospheric deep navy engineering hangar with an active holographic blue CAD telemetry wireframe overlay tracking fender wheel clearance and aerodynamic downforce lines, cinematic automotive studio lighting with metallic graphite body reflections." src="/images/hero-car.jpg" />
+<img
+  alt="Virtual Tune 3D telemetry CAD configurator stage showing aerodynamic downforce and wheel fitment clearance"
+  className="w-full h-full object-cover"
+  data-alt="A cutting-edge hypercar in an atmospheric deep navy engineering hangar with an active holographic blue CAD telemetry wireframe overlay tracking fender wheel clearance and aerodynamic downforce lines, cinematic automotive studio lighting with metallic graphite body reflections."
+  src="/images/hero-car.jpg"
+/>
 
 <div className="absolute inset-0 hud-scanner pointer-events-none opacity-40"></div>
 
@@ -354,8 +361,8 @@ export default function HomePage() {
 <div className="mt-4 md:mt-0 flex gap-2">
 <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#F8FAFC] dark:bg-[#14151D] rounded-lg border border-[#D8DFEA] dark:border-[#282A3A] font-mono text-xs text-[#111827] dark:text-white">
 <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse"></span>
-            Telemetry Feed: ACTIVE
-          </span>
+<span>Telemetry Feed: ACTIVE</span>
+</span>
 </div>
 </div>
 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">

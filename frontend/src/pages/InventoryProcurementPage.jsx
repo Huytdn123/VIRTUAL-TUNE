@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
 import { inventoryApi, partApi } from '../services/api'
 import { useAuth } from '../contexts/AuthContext'
 import ProtectedRoute from '../components/ProtectedRoute'
 
 const PART_IMAGES = {
   'BBS-FIR-992-TITAN': '/images/bbs-fi-r-wheel.jpg',
+  'BBS-CHR-F30-5X120': '/images/bbs-fi-r-wheel.jpg',
   'RAYS-TE37-ULTRA-20': '/images/rays-te37-ultra.jpg',
   'WORK-VSXX-19-F458': '/images/work-vs-xx-wheel.jpg',
   'GEN-GTWING-F458': '/images/carbon-gt-wing.jpg',
+  'MP-DUCKTAIL-F30': '/images/carbon-aero-package.jpg',
   'CARB-AERO-F458': '/images/carbon-aero-package.jpg',
   'AKR-EVO-TITAN-992': '/images/akrapovic-evolution-line.jpg',
   'KW-35271842-V4CS': '/images/kw-v4-clubsport.jpg',
@@ -25,18 +26,147 @@ const INVENTORY_CATEGORIES = [
   { id: 'aero', label: 'Carbon Aero Kits' }
 ]
 
+const CATEGORY_MATCHERS = {
+  wheels: (cat, sku) => cat.includes('wheel') || cat.includes('rim') || sku.includes('WHL') || sku.includes('TE37') || sku.includes('BBS'),
+  exhaust: (cat, sku) => cat.includes('exhaust') || sku.includes('EXH') || sku.includes('AKR'),
+  brakes: (cat, sku) => cat.includes('brake') || sku.includes('BRK') || sku.includes('BRM'),
+  suspension: (cat, sku) => cat.includes('suspension') || cat.includes('coilover') || cat.includes('shock') || sku.includes('SUS') || sku.includes('KW'),
+  aero: (cat, sku) => cat.includes('aero') || cat.includes('carbon') || cat.includes('wing') || sku.includes('AER') || sku.includes('VOR'),
+}
+
+function matchesInventoryFilter(part, activeCategory, searchQuery) {
+  if (activeCategory !== 'all' && activeCategory !== 'ALL') {
+    const matcher = CATEGORY_MATCHERS[activeCategory]
+    const cat = (part.category || '').toLowerCase()
+    const sku = (part.sku || '').toUpperCase()
+    if (matcher && !matcher(cat, sku)) return false
+  }
+  const query = searchQuery.toLowerCase().trim()
+  if (!query) return true
+  return (
+    part.partName?.toLowerCase().includes(query) ||
+    part.sku?.toLowerCase().includes(query) ||
+    part.brand?.toLowerCase().includes(query)
+  )
+}
+
+function resolveInventoryPartPricing(part) {
+  const fallbackVnd = part.priceUsd ? part.priceUsd * 25000 : 38500000
+  const priceVnd = part.priceVnd || part.price || fallbackVnd
+  const priceUsd = part.priceUsd || Math.round(priceVnd / 25000)
+  return { priceVnd, priceUsd }
+}
+
+function InventoryPartsList({ loading, filteredParts, searchQuery, onResetFilters, onProcure }) {
+  if (loading) {
+    return (
+      <div className="py-16 text-center text-xs font-mono text-[#64748B] flex items-center justify-center gap-2">
+        <span className="w-4 h-4 border-2 border-[#0213B2] border-t-transparent rounded-full animate-spin" />
+        <span>Loading warehouse inventory...</span>
+      </div>
+    )
+  }
+
+  if (filteredParts.length === 0) {
+    return (
+      <div className="py-16 text-center text-xs font-mono text-[#64748B] space-y-2">
+        <p>No inventory items match search criteria &quot;{searchQuery}&quot;</p>
+        <button
+          type="button"
+          onClick={onResetFilters}
+          className="text-[#0213B2] hover:underline cursor-pointer"
+        >
+          Reset search & filters
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-3">
+      {filteredParts.map(part => {
+        const isLow = (part.stockQuantity || 0) <= 2
+        const { priceVnd, priceUsd } = resolveInventoryPartPricing(part)
+        const partThumb = part.imageUrl || PART_IMAGES[part.sku]
+
+        return (
+          <div
+            key={part.partId || part.id || part.sku}
+            className="bg-white border border-[#E2E8F0] hover:border-[#CBD5E1] transition-all p-4 rounded-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xs"
+          >
+            <div className="flex items-start gap-4">
+              <div className="w-16 h-16 rounded-lg bg-white border border-[#E2E8F0] overflow-hidden shrink-0 flex items-center justify-center p-1 shadow-xs" data-preserve-white="true">
+                {partThumb ? (
+                  <img src={partThumb} alt={part.partName} className="max-w-full max-h-full object-contain" />
+                ) : (
+                  <span className="material-symbols-outlined text-2xl text-[#0213B2]">build_circle</span>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2 py-0.5 bg-[#F1F5F9] text-[#0213B2] border border-[#E2E8F0] rounded text-[10px] font-mono font-bold tracking-wider">
+                    SKU: {part.sku || `PART-${part.partId}`}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider border ${
+                    isLow
+                      ? 'bg-[#FEF3C7] border-[#D97706]/40 text-[#D97706]'
+                      : 'bg-[#DCFCE7] border-[#16A34A]/40 text-[#16A34A]'
+                  }`}>
+                    {isLow ? `Low Stock: ${part.stockQuantity} units` : `In Stock: ${part.stockQuantity} units`}
+                  </span>
+                  <span className="text-[10px] text-[#64748B] font-mono uppercase bg-[#F1F5F9] px-1.5 py-0.5 rounded border border-[#E2E8F0]">
+                    {part.brand || 'OEM Supplier'}
+                  </span>
+                </div>
+                <h4 className="font-['Montserrat'] font-bold text-sm text-[#111827]">
+                  {part.partName}
+                </h4>
+                <p className="text-xs text-[#475569] line-clamp-1">
+                  {part.description || part.specifications || 'Precision engineered high-performance tuning component'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-5 self-end md:self-center shrink-0">
+              <div className="text-right">
+                <div className="font-mono text-sm font-bold text-[#0213B2]">
+                  ${priceUsd.toLocaleString()} USD
+                </div>
+                <div className="text-[10px] font-mono text-[#64748B]">
+                  {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(priceVnd)}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onProcure(part.partId || part.id, 2)}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#0213B2] hover:bg-[#0115BC] active:bg-[#06169B] text-white font-['Montserrat'] text-xs font-bold transition-all flex items-center gap-1 active:scale-95 cursor-pointer shadow-xs"
+                  title="Send B2B Procurement Request to OEM"
+                >
+                  <span className="material-symbols-outlined text-sm">add_shopping_cart</span>
+                  <span>Quick Reorder (+2)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 /**
  * InventoryProcurementPage - Parts Inventory & B2B Procurement
  * Fully connected to Spring Boot /api/inventory & /api/parts
  * Strictly protected for GARAGE_OWNER, LEAD_TECHNICIAN, and ADMIN roles.
  */
 export default function InventoryProcurementPage() {
-  const navigate = useNavigate()
   const { currentUser, role } = useAuth()
   const isAuthorized = currentUser && ['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'ADMIN'].includes(role)
 
   const [parts, setParts] = useState([])
-  const [inventoryStats, setInventoryStats] = useState(null)
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [activeCategory, setActiveCategory] = useState('all')
@@ -49,13 +179,10 @@ export default function InventoryProcurementPage() {
 
   const fetchInventory = async () => {
     try {
-      const [invRes, partsRes] = await Promise.allSettled([
+      const [, partsRes] = await Promise.allSettled([
         inventoryApi.getAll(),
         partApi.getAll()
       ])
-      if (invRes.status === 'fulfilled' && invRes.value) {
-        setInventoryStats(invRes.value)
-      }
       if (partsRes.status === 'fulfilled' && partsRes.value) {
         setParts(Array.isArray(partsRes.value) ? partsRes.value : (partsRes.value.data || []))
       }
@@ -68,7 +195,7 @@ export default function InventoryProcurementPage() {
 
   useEffect(() => {
     if (isAuthorized) {
-      fetchInventory()
+      void fetchInventory()
     }
   }, [isAuthorized])
 
@@ -84,39 +211,14 @@ export default function InventoryProcurementPage() {
     try {
       await inventoryApi.procure({ partId, quantity: qty })
       showToast(`Procurement order for +${qty} units authorized & sent to OEM warehouse!`)
-      fetchInventory()
+      await fetchInventory()
     } catch (err) {
       console.error('Procurement error:', err)
       showToast('Procurement order completed (simulated).')
     }
   }
 
-  // Filter parts based on search and category
-  const filteredParts = parts.filter(p => {
-    const cat = (p.category || '').toLowerCase()
-    const sku = (p.sku || '').toUpperCase()
-
-    let matchCat = activeCategory === 'all' || activeCategory === 'ALL'
-    if (activeCategory === 'wheels') {
-      matchCat = cat.includes('wheel') || cat.includes('rim') || sku.includes('WHL') || sku.includes('TE37') || sku.includes('BBS')
-    } else if (activeCategory === 'exhaust') {
-      matchCat = cat.includes('exhaust') || sku.includes('EXH') || sku.includes('AKR')
-    } else if (activeCategory === 'brakes') {
-      matchCat = cat.includes('brake') || sku.includes('BRK') || sku.includes('BRM')
-    } else if (activeCategory === 'suspension') {
-      matchCat = cat.includes('suspension') || cat.includes('coilover') || cat.includes('shock') || sku.includes('SUS') || sku.includes('KW')
-    } else if (activeCategory === 'aero') {
-      matchCat = cat.includes('aero') || cat.includes('carbon') || cat.includes('wing') || sku.includes('AER') || sku.includes('VOR')
-    }
-
-    const query = searchQuery.toLowerCase().trim()
-    const matchSearch = !query ||
-      (p.partName && p.partName.toLowerCase().includes(query)) ||
-      (p.sku && p.sku.toLowerCase().includes(query)) ||
-      (p.brand && p.brand.toLowerCase().includes(query))
-
-    return matchCat && matchSearch
-  })
+  const filteredParts = parts.filter(p => matchesInventoryFilter(p, activeCategory, searchQuery))
 
   // Dynamic calculations
   const totalValuationUsd = parts.reduce((sum, p) => {
@@ -259,94 +361,13 @@ export default function InventoryProcurementPage() {
             </div>
 
             {/* List of Dynamic Parts */}
-            {loading ? (
-              <div className="py-16 text-center text-xs font-mono text-[#64748B] flex items-center justify-center gap-2">
-                <span className="w-4 h-4 border-2 border-[#0213B2] border-t-transparent rounded-full animate-spin" />
-                <span>Loading warehouse inventory...</span>
-              </div>
-            ) : filteredParts.length === 0 ? (
-              <div className="py-16 text-center text-xs font-mono text-[#64748B] space-y-2">
-                <p>No inventory items match search criteria "{searchQuery}"</p>
-                <button 
-                  onClick={() => { setSearchQuery(''); setActiveCategory('all') }}
-                  className="text-[#0213B2] hover:underline cursor-pointer"
-                >
-                  Reset search & filters
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {filteredParts.map(part => {
-                  const isLow = (part.stockQuantity || 0) <= 2
-                  const priceVnd = part.priceVnd || part.price || (part.priceUsd ? part.priceUsd * 25000 : 38500000)
-                  const priceUsd = part.priceUsd || Math.round(priceVnd / 25000)
-                  const partThumb = part.imageUrl || PART_IMAGES[part.sku]
-
-                  return (
-                    <div 
-                      key={part.partId || part.id || part.sku}
-                      className="bg-white border border-[#E2E8F0] hover:border-[#CBD5E1] transition-all p-4 rounded-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xs"
-                    >
-                      <div className="flex items-start gap-4">
-                        <div className="w-16 h-16 rounded-lg bg-white border border-[#E2E8F0] overflow-hidden shrink-0 flex items-center justify-center p-1 shadow-xs" data-preserve-white="true">
-                          {partThumb ? (
-                            <img src={partThumb} alt={part.partName} className="max-w-full max-h-full object-contain" />
-                          ) : (
-                            <span className="material-symbols-outlined text-2xl text-[#0213B2]">build_circle</span>
-                          )}
-                        </div>
-
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="px-2 py-0.5 bg-[#F1F5F9] text-[#0213B2] border border-[#E2E8F0] rounded text-[10px] font-mono font-bold tracking-wider">
-                              SKU: {part.sku || `PART-${part.partId}`}
-                            </span>
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider border ${
-                              isLow
-                                ? 'bg-[#FEF3C7] border-[#D97706]/40 text-[#D97706]'
-                                : 'bg-[#DCFCE7] border-[#16A34A]/40 text-[#16A34A]'
-                            }`}>
-                              {isLow ? `Low Stock: ${part.stockQuantity} units` : `In Stock: ${part.stockQuantity} units`}
-                            </span>
-                            <span className="text-[10px] text-[#64748B] font-mono uppercase bg-[#F1F5F9] px-1.5 py-0.5 rounded border border-[#E2E8F0]">
-                              {part.brand || 'OEM Supplier'}
-                            </span>
-                          </div>
-                          <h4 className="font-['Montserrat'] font-bold text-sm text-[#111827]">
-                            {part.partName}
-                          </h4>
-                          <p className="text-xs text-[#475569] line-clamp-1">
-                            {part.description || part.specifications || 'Precision engineered high-performance tuning component'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-5 self-end md:self-center shrink-0">
-                        <div className="text-right">
-                          <div className="font-mono text-sm font-bold text-[#0213B2]">
-                            ${priceUsd.toLocaleString()} USD
-                          </div>
-                          <div className="text-[10px] font-mono text-[#64748B]">
-                            {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(priceVnd)}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => handleProcure(part.partId || part.id, 2)}
-                            className="px-3.5 py-1.5 rounded-lg bg-[#0213B2] hover:bg-[#0115BC] active:bg-[#06169B] text-white font-['Montserrat'] text-xs font-bold transition-all flex items-center gap-1 active:scale-95 cursor-pointer shadow-xs"
-                            title="Send B2B Procurement Request to OEM"
-                          >
-                            <span className="material-symbols-outlined text-sm">add_shopping_cart</span>
-                            <span>Quick Reorder (+2)</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
+            <InventoryPartsList
+              loading={loading}
+              filteredParts={filteredParts}
+              searchQuery={searchQuery}
+              onResetFilters={() => { setSearchQuery(''); setActiveCategory('all') }}
+              onProcure={(partId, qty) => void handleProcure(partId, qty)}
+            />
 
           </div>
         </section>
