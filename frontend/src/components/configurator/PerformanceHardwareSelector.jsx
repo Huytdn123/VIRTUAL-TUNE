@@ -69,6 +69,7 @@ export default function PerformanceHardwareSelector({
   onRideHeightChange,
   wheelOffsetMm = 0,
   onWheelOffsetChange,
+  isDark = true,
 }) {
   const hardwareItems = partsCatalog
     .filter(

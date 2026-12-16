@@ -62,7 +62,7 @@ export default function SpoilerSelector({
 
   const wingOptions = isBmwF30
     ? [mpDucktailPart, gtWingPart]
-    : [gtWingPart, vorsteinerPart]
+    : [gtWingPart, gt3WingPart]
 
   return (
     <div className="space-y-2.5">
