@@ -15,10 +15,29 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class CarBuildServiceImpl implements CarBuildService {
+
+    private static final String BUILD_NOT_FOUND_PREFIX = "Build not found with code: ";
+    private static final String OWNERSHIP_DENIED_PREFIX = "You do not have permission to ";
+    private static final String SHARE_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final ZoneId APP_ZONE = ZoneId.systemDefault();
+    private static final List<Map.Entry<String, String>> SLUG_PREFIXES = List.of(
+            Map.entry("ferrari", "F458"),
+            Map.entry("lamborghini", "AVENT"),
+            Map.entry("porsche", "GT3RS"),
+            Map.entry("mclaren", "720S"),
+            Map.entry("nissan", "GTR35"),
+            Map.entry("gtr", "GTR35"),
+            Map.entry("f30", "F30"),
+            Map.entry("320i", "F30"),
+            Map.entry("bmw", "M4CSL"),
+            Map.entry("m4", "M4CSL")
+    );
 
     private final CarBuildRepository carBuildRepository;
     private final CarRepository carRepository;
@@ -36,66 +55,93 @@ public class CarBuildServiceImpl implements CarBuildService {
     @Override
     @Transactional
     public CarBuild createBuild(CreateBuildRequest request, String username) {
-        String carSlug = request.getCarSlug() != null ? request.getCarSlug().trim() : "ferrari-458";
-        Car car = carRepository.findBySlug(carSlug)
-                .orElseGet(() -> carRepository.findAll().stream().findFirst()
-                        .orElseThrow(() -> new ResourceNotFoundException("No vehicle model available in catalog")));
+        Car car = resolveTargetCar(request.getCarSlug());
+        User user = resolveUser(username);
 
-        User user = null;
-        if (username != null && !username.isBlank()) {
-            user = userRepository.findByUsername(username).orElse(null);
-        }
+        String targetBody = defaultIfNull(request.getBodyColor(), car.getDefaultBodyColor());
+        String targetRim = defaultIfNull(request.getRimColor(), car.getDefaultRimColor());
+        String targetGlass = defaultIfNull(request.getGlassColor(), car.getDefaultGlassColor());
 
-        String targetBody = request.getBodyColor() != null ? request.getBodyColor() : car.getDefaultBodyColor();
-        String targetRim = request.getRimColor() != null ? request.getRimColor() : car.getDefaultRimColor();
-        String targetGlass = request.getGlassColor() != null ? request.getGlassColor() : car.getDefaultGlassColor();
-
-        // Reuse existing build if identical configuration and forceNew is not requested
         if (!Boolean.TRUE.equals(request.getForceNew())) {
-            List<CarBuild> existingList = carBuildRepository
-                    .findByCar_SlugAndBodyColorIgnoreCaseAndRimColorIgnoreCaseAndGlassColorIgnoreCaseOrderByCreatedAtDesc(
-                            car.getSlug(), targetBody, targetRim, targetGlass
-                    );
-
-            if (user != null) {
-                Long uid = user.getUserId();
-                CarBuild userExisting = existingList.stream()
-                        .filter(b -> b.getUser() != null && b.getUser().getUserId().equals(uid))
-                        .findFirst()
-                        .orElse(null);
-                if (userExisting != null) {
-                    return userExisting;
-                }
-            } else if (!existingList.isEmpty()) {
-                String targetName = request.getBuildName() != null ? request.getBuildName().trim() : "";
-                CarBuild identical = existingList.stream()
-                        .filter(b -> targetName.isEmpty() || b.getBuildName().equalsIgnoreCase(targetName))
-                        .findFirst()
-                        .orElse(null);
-                if (identical != null) {
-                    return identical;
-                }
+            CarBuild reusable = findReusableBuild(
+                    car.getSlug(), targetBody, targetRim, targetGlass, user, request.getBuildName()
+            );
+            if (reusable != null) {
+                return reusable;
             }
         }
 
-        String shareCode = generateUniqueShareCode(car.getSlug());
-
         CarBuild build = new CarBuild();
-        build.setShareCode(shareCode);
-        build.setBuildName(request.getBuildName() != null && !request.getBuildName().isBlank()
-                ? request.getBuildName().trim()
-                : car.getBrand() + " " + car.getModel() + " Custom");
+        build.setShareCode(generateUniqueShareCode(car.getSlug()));
+        build.setBuildName(resolveBuildName(request.getBuildName(), car));
         build.setCar(car);
         build.setUser(user);
         build.setBodyColor(targetBody);
-        build.setBodyFinish(request.getBodyFinish() != null ? request.getBodyFinish() : "Metallic");
+        build.setBodyFinish(defaultIfNull(request.getBodyFinish(), "Metallic"));
         build.setRimColor(targetRim);
         build.setGlassColor(targetGlass);
-        build.setSelectedPartsJson(request.getSelectedPartsJson() != null ? request.getSelectedPartsJson() : "[]");
-        build.setTotalEstimatedCost(request.getTotalEstimatedCost() != null ? request.getTotalEstimatedCost() : car.getPriceUsd());
-        build.setCreatedAt(LocalDateTime.now());
+        build.setSelectedPartsJson(defaultIfNull(request.getSelectedPartsJson(), "[]"));
+        build.setTotalEstimatedCost(
+                request.getTotalEstimatedCost() != null ? request.getTotalEstimatedCost() : car.getPriceUsd()
+        );
+        build.setCreatedAt(LocalDateTime.now(APP_ZONE));
 
         return carBuildRepository.save(build);
+    }
+
+    private Car resolveTargetCar(String requestedSlug) {
+        String carSlug = requestedSlug != null ? requestedSlug.trim() : "ferrari-458";
+        return carRepository.findBySlug(carSlug)
+                .orElseGet(() -> carRepository.findAll().stream().findFirst()
+                        .orElseThrow(() -> new ResourceNotFoundException("No vehicle model available in catalog")));
+    }
+
+    private User resolveUser(String username) {
+        if (username == null || username.isBlank()) {
+            return null;
+        }
+        return userRepository.findByUsername(username).orElse(null);
+    }
+
+    private CarBuild findReusableBuild(String carSlug,
+                                     String targetBody,
+                                     String targetRim,
+                                     String targetGlass,
+                                     User user,
+                                     String requestedBuildName) {
+        List<CarBuild> existingList = carBuildRepository
+                .findByCar_SlugAndBodyColorIgnoreCaseAndRimColorIgnoreCaseAndGlassColorIgnoreCaseOrderByCreatedAtDesc(
+                        carSlug, targetBody, targetRim, targetGlass
+                );
+
+        if (user != null) {
+            Long uid = user.getUserId();
+            return existingList.stream()
+                    .filter(b -> b.getUser() != null && b.getUser().getUserId().equals(uid))
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        if (existingList.isEmpty()) {
+            return null;
+        }
+
+        String targetName = requestedBuildName != null ? requestedBuildName.trim() : "";
+        return existingList.stream()
+                .filter(b -> targetName.isEmpty() || b.getBuildName().equalsIgnoreCase(targetName))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private String resolveBuildName(String requestedName, Car car) {
+        if (requestedName != null && !requestedName.isBlank()) {
+            return requestedName.trim();
+        }
+        return car.getBrand() + " " + car.getModel() + " Custom";
+    }
+
+    private String defaultIfNull(String value, String fallback) {
+        return value != null ? value : fallback;
     }
 
     @Override
@@ -123,17 +169,9 @@ public class CarBuildServiceImpl implements CarBuildService {
     @Transactional
     public void deleteBuild(String shareCode, String username, boolean isAdminOrGarageOwner) {
         CarBuild build = carBuildRepository.findByShareCode(shareCode)
-                .orElseThrow(() -> new ResourceNotFoundException("Build not found with code: " + shareCode));
+                .orElseThrow(() -> new ResourceNotFoundException(BUILD_NOT_FOUND_PREFIX + shareCode));
 
-        if (isAdminOrGarageOwner) {
-            carBuildRepository.delete(build);
-            return;
-        }
-
-        if (build.getUser() == null || username == null || !build.getUser().getUsername().equals(username)) {
-            throw new ForbiddenException("You do not have permission to delete this build. Ownership required.");
-        }
-
+        verifyBuildOwnership(build, username, isAdminOrGarageOwner, "delete");
         carBuildRepository.delete(build);
     }
 
@@ -141,19 +179,21 @@ public class CarBuildServiceImpl implements CarBuildService {
     @Transactional
     public CarBuild renameBuild(String shareCode, String newName, String username, boolean isAdminOrGarageOwner) {
         CarBuild build = carBuildRepository.findByShareCode(shareCode)
-                .orElseThrow(() -> new ResourceNotFoundException("Build not found with code: " + shareCode));
+                .orElseThrow(() -> new ResourceNotFoundException(BUILD_NOT_FOUND_PREFIX + shareCode));
 
-        if (!isAdminOrGarageOwner) {
-            if (build.getUser() == null || username == null || !build.getUser().getUsername().equals(username)) {
-                throw new ForbiddenException("You do not have permission to modify this build. Ownership required.");
-            }
-        }
+        verifyBuildOwnership(build, username, isAdminOrGarageOwner, "modify");
 
         if (newName != null && !newName.trim().isEmpty()) {
             build.setBuildName(newName.trim());
         }
 
         return carBuildRepository.save(build);
+    }
+
+    private void verifyBuildOwnership(CarBuild build, String username, boolean isAdminOrGarageOwner, String action) {
+        if (!isAdminOrGarageOwner && (build.getUser() == null || username == null || !build.getUser().getUsername().equals(username))) {
+            throw new ForbiddenException(OWNERSHIP_DENIED_PREFIX + action + " this build. Ownership required.");
+        }
     }
 
     @Override
@@ -166,7 +206,7 @@ public class CarBuildServiceImpl implements CarBuildService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + username));
 
         CarBuild existing = carBuildRepository.findByShareCode(shareCode)
-                .orElseThrow(() -> new ResourceNotFoundException("Build not found with code: " + shareCode));
+                .orElseThrow(() -> new ResourceNotFoundException(BUILD_NOT_FOUND_PREFIX + shareCode));
 
         String newShareCode = generateUniqueShareCode(existing.getCar().getSlug());
 
@@ -181,27 +221,19 @@ public class CarBuildServiceImpl implements CarBuildService {
         cloned.setGlassColor(existing.getGlassColor());
         cloned.setSelectedPartsJson(existing.getSelectedPartsJson());
         cloned.setTotalEstimatedCost(existing.getTotalEstimatedCost());
-        cloned.setCreatedAt(LocalDateTime.now());
+        cloned.setCreatedAt(LocalDateTime.now(APP_ZONE));
 
         return carBuildRepository.save(cloned);
     }
 
     private String generateUniqueShareCode(String carSlug) {
-        String prefix = "BUILD";
-        if (carSlug != null) {
-            if (carSlug.contains("ferrari")) prefix = "F458";
-            else if (carSlug.contains("lamborghini")) prefix = "AVENT";
-            else if (carSlug.contains("porsche") || carSlug.contains("carrera")) prefix = "CARR991";
-            else if (carSlug.contains("mclaren")) prefix = "720S";
-            else if (carSlug.contains("bmw") || carSlug.contains("vision")) prefix = "BMWV";
-        }
+        String prefix = resolveShareCodePrefix(carSlug);
 
-        String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         for (int attempt = 0; attempt < 10; attempt++) {
             StringBuilder sb = new StringBuilder();
             sb.append("VT-").append(prefix).append("-");
             for (int i = 0; i < 4; i++) {
-                sb.append(chars.charAt(random.nextInt(chars.length())));
+                sb.append(SHARE_CODE_CHARS.charAt(random.nextInt(SHARE_CODE_CHARS.length())));
             }
             String code = sb.toString();
             if (carBuildRepository.findByShareCode(code).isEmpty()) {
@@ -209,5 +241,17 @@ public class CarBuildServiceImpl implements CarBuildService {
             }
         }
         return "VT-" + prefix + "-" + System.currentTimeMillis() % 100000;
+    }
+
+    private String resolveShareCodePrefix(String carSlug) {
+        if (carSlug == null) {
+            return "BUILD";
+        }
+        for (Map.Entry<String, String> entry : SLUG_PREFIXES) {
+            if (carSlug.contains(entry.getKey())) {
+                return entry.getValue();
+            }
+        }
+        return "BUILD";
     }
 }

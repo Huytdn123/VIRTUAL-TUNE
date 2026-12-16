@@ -7,10 +7,12 @@ import React from 'react'
  */
 export default function BodyAeroSelector({
   partsCatalog = [],
+  activeCar = null,
   selectedBodykit,
   onToggleBodykit,
   isDark = true,
 }) {
+  const isF30 = activeCar?.slug === 'bmw-320i-f30'
   // Pure body aero parts (excluding wings/spoilers)
   const aeroPart = partsCatalog.find(
     p => p.sku === 'CARB-AERO-F458' ||
@@ -24,6 +26,11 @@ export default function BodyAeroSelector({
     imageUrl: '/images/carbon-aero-package.jpg',
     material: 'Pre-preg 2x2 Carbon Fiber'
   }
+
+  const displayTitle = isF30 ? 'BMW M-Performance Carbon Aero Kit' : (aeroPart.name || aeroPart.partName)
+  const displayDesc = isF30
+    ? 'Front Splitter · Side Skirts · Mirrors & Diffuser'
+    : 'Front Splitter · Side Skirts · Rear Fins'
 
   const isChecked = Boolean(selectedBodykit)
 
@@ -44,12 +51,11 @@ export default function BodyAeroSelector({
       </div>
 
       <div className="grid grid-cols-1 gap-2">
-        <div
+        <button
+          type="button"
           key={aeroPart.sku}
-          onClick={() => onToggleBodykit && onToggleBodykit(aeroPart)}
-          data-preserve-white="true"
-          data-preserve-bg="true"
-          className={`p-3 rounded-xl transition-all cursor-pointer flex items-center gap-2.5 ${
+          onClick={() => onToggleBodykit?.(aeroPart)}
+          className={`w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
             isChecked
               ? isDark
                 ? 'border-2 border-[#3B82F6] bg-[#0213B2]/25 ring-2 ring-[#3B82F6]/50 shadow-lg shadow-[#0213B2]/15'
@@ -85,16 +91,12 @@ export default function BodyAeroSelector({
                 Aero Extension
               </span>
             </div>
-            <h5 className={`text-[13px] font-['Montserrat'] font-black leading-snug truncate ${
-              isDark ? 'text-white' : 'text-slate-950'
-            }`} title={aeroPart.name || aeroPart.partName}>
-              {aeroPart.name || aeroPart.partName}
-            </h5>
-            <p className={`text-[10px] font-mono mt-0.5 truncate ${
-              isDark ? 'text-white/40' : 'text-slate-600 font-medium'
-            }`}>
-              Front Splitter · Side Skirts · Rear Fins
-            </p>
+            <span className="block text-xs font-['Montserrat'] font-bold text-white leading-snug truncate" title={displayTitle}>
+              {displayTitle}
+            </span>
+            <span className="block text-[9.5px] text-white/40 font-mono mt-0.5 truncate">
+              {displayDesc}
+            </span>
             <div className="mt-1 flex items-center justify-between">
               <span className={`text-xs font-mono font-black ${
                 isChecked
@@ -116,7 +118,7 @@ export default function BodyAeroSelector({
               {isChecked ? 'check_box' : 'check_box_outline_blank'}
             </span>
           </div>
-        </div>
+        </button>
       </div>
     </div>
   )

@@ -1,5 +1,25 @@
 import React from 'react'
 
+const BRAKE_LABEL_MAP = {
+  CARBON_CERAMIC: ' · Ceramic Rotors',
+  SLOTTED: ' · Slotted Rotors',
+}
+
+function getWheelSummaryLabel(selectedWheel) {
+  if (!selectedWheel) return ' · OEM Rims'
+  if (selectedWheel.includes('BBS-CHR')) return ' · BBS CH-R 19"'
+  if (selectedWheel.includes('BBS-FIR')) return ' · BBS FI-R'
+  if (selectedWheel.includes('TE37')) return ' · TE37 Ultra'
+  return ' · WORK VS-XX 19"'
+}
+
+function getSpoilerSummaryLabel(selectedSpoiler) {
+  if (!selectedSpoiler) return ''
+  if (/ducktail/i.test(selectedSpoiler)) return ' · M-Perf Ducktail'
+  if (selectedSpoiler === 'VOR-CF-AERO-992') return ' · Vorsteiner Wing'
+  return ' · Carbon GT Wing'
+}
+
 /**
  * ConfiguratorFooterSummary - Presentational component for the sticky bottom bar
  * Shows current 3D spec badges, estimated MSRP, options total, and CTA buttons
@@ -15,6 +35,8 @@ export default function ConfiguratorFooterSummary({
   selectedWheel,
   selectedBodykit,
   selectedSpoiler,
+  brakeDiscStyle = 'OEM',
+  rideHeightMm = 0,
   optionsTotal = 0,
   selectedPartsCount = 0,
   totalEstimatedCost = 0,
@@ -23,6 +45,11 @@ export default function ConfiguratorFooterSummary({
   onGetQuote,
   isDark = true,
 }) {
+  const wheelLabel = getWheelSummaryLabel(selectedWheel)
+  const spoilerLabel = getSpoilerSummaryLabel(selectedSpoiler)
+  const brakeLabel = BRAKE_LABEL_MAP[brakeDiscStyle] || ''
+  const stanceLabel = rideHeightMm < 0 ? ` · ${rideHeightMm}mm Drop` : ''
+
   return (
     <div
       data-preserve-white="true"
@@ -53,9 +80,11 @@ export default function ConfiguratorFooterSummary({
             isDark ? 'text-white' : 'text-slate-950'
           }`}>
             {selectedBody?.name} · {selectedInterior?.name}
-            {selectedWheel ? ' · WORK VS-XX 19"' : ' · OEM Rims'}
+            {wheelLabel}
             {selectedBodykit ? ' · Carbon Aero' : ''}
-            {selectedSpoiler ? ' · Carbon GT Wing' : ''}
+            {spoilerLabel}
+            {brakeLabel}
+            {stanceLabel}
           </p>
         </div>
       </div>

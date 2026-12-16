@@ -87,6 +87,11 @@ if "%FOUND_JDK25%"=="" (
         if exist "%%i\bin\java.exe" set "FOUND_JDK25=%%i"
     )
 )
+if "%FOUND_JDK25%"=="" (
+    for /d %%i in ("%USERPROFILE%\.jdks\*25*") do (
+        if exist "%%i\bin\java.exe" set "FOUND_JDK25=%%i"
+    )
+)
 
 :: 3. Quet tu Registry Windows
 if "%FOUND_JDK25%"=="" (
@@ -239,6 +244,7 @@ echo %TAG_OK%Cai dat va nap Node.js thanh cong.
 :: 3. KIEM TRA VA CAI DAT THU VIEN FRONTEND (NPM DEPENDENCIES)
 :: =========================================================================
 :CHECK_FRONTEND_DEPS
+if exist "%~dp0frontend\node_modules\vite" goto :ALLOCATE_PORTS
 echo.
 echo %C_CYAN%------------------------------------------------------------------%C_RESET%
 echo %C_BOLD%%C_CYAN% [3/5] KIEM TRA THU VIEN FRONTEND (NPM DEPENDENCIES)%C_RESET%
@@ -259,129 +265,71 @@ if errorlevel 1 (
 )
 cd /d "%~dp0"
 
-if exist "%~dp0frontend\node_modules\vite" (
-    echo %TAG_OK%Cai dat xong toan bo thu vien frontend.
-) else (
-    echo %TAG_ERROR%Cai dat thu vien frontend that bai.
-    echo %TAG_WARN%Tiep tuc thu khoi chay he thong...
-)
-
-:: =========================================================================
-:: 4. PHAN BO CONG MANG (PORT CONFLICT RESOLVER)
-:: =========================================================================
+:: -------------------------------------------------------------------------
+:: 4. KIEM TRA XUNG DOT CONG VA CHON CONG PHU HOP (PORT CONFLICT RESOLVER)
+:: -------------------------------------------------------------------------
 :ALLOCATE_PORTS
 echo.
-echo %C_CYAN%------------------------------------------------------------------%C_RESET%
-echo %C_BOLD%%C_CYAN% [4/5] PHAN BO CONG MANG (PORT CONFLICT RESOLVER)%C_RESET%
-echo %C_CYAN%------------------------------------------------------------------%C_RESET%
+echo [*] Kiem tra xung dot cong mang (Port Check)...
 
-:: Kiem tra cong Backend (Khoi dau 8080 - quet ca IPv4 va IPv6)
+:: Kiem tra cong Backend (Mac dinh 8080)
 set "BE_PORT=8080"
 :LOOP_BE_PORT
-netstat -ano | findstr /r ":%BE_PORT% " | findstr "LISTENING" >nul 2>nul
+netstat -ano -p TCP | findstr /r ":%BE_PORT% " | findstr "LISTENING" >nul 2>nul
 if not errorlevel 1 (
-    echo %TAG_WARN%Cong Backend %BE_PORT% dang bi chiem boi ung dung khac.
+    echo [CANH BAO] Cong Backend %BE_PORT% dang bi chiem boi ung dung khac!
     set /a BE_PORT+=1
     goto :LOOP_BE_PORT
 )
 if not "%BE_PORT%"=="8080" (
-    echo %TAG_INFO%Chuyen Backend Spring Boot sang cong moi: %C_BOLD%%C_GREEN%%BE_PORT%%C_RESET%
+    echo [THONG BAO] Tu dong chuyen Backend Spring Boot sang cong moi: %BE_PORT%
 ) else (
-    echo %TAG_OK%Cong Backend 8080 san sang hoat dong.
+    echo [OK] Cong Backend 8080 san sang.
 )
 
-:: Kiem tra cong Frontend (Khoi dau 5173, tranh trung voi BE_PORT - quet ca IPv4 va IPv6)
+:: Kiem tra cong Frontend (Mac dinh 5173)
 set "FE_PORT=5173"
 :LOOP_FE_PORT
-if "%FE_PORT%"=="%BE_PORT%" (
-    set /a FE_PORT+=1
-    goto :LOOP_FE_PORT
-)
-netstat -ano | findstr /r ":%FE_PORT% " | findstr "LISTENING" >nul 2>nul
+netstat -ano -p TCP | findstr /r ":%FE_PORT% " | findstr "LISTENING" >nul 2>nul
 if not errorlevel 1 (
-    echo %TAG_WARN%Cong Frontend %FE_PORT% dang bi chiem boi ung dung khac.
+    echo [CANH BAO] Cong Frontend %FE_PORT% dang bi chiem boi ung dung khac!
     set /a FE_PORT+=1
     goto :LOOP_FE_PORT
 )
 if not "%FE_PORT%"=="5173" (
-    echo %TAG_INFO%Chuyen Frontend React Vite sang cong moi: %C_BOLD%%C_GREEN%%FE_PORT%%C_RESET%
+    echo [THONG BAO] Tu dong chuyen Frontend React Vite sang cong moi: %FE_PORT%
 ) else (
-    echo %TAG_OK%Cong Frontend 5173 san sang hoat dong.
+    echo [OK] Cong Frontend 5173 san sang.
 )
 
-:: =========================================================================
-:: 5. KHOI DONG DICH VU VA DONG BO HE THONG
-:: =========================================================================
+:: -------------------------------------------------------------------------
+:: 5. KHOI DONG BACKEND VA FRONTEND
+:: -------------------------------------------------------------------------
 :START_SERVICES
 echo.
-echo %C_CYAN%------------------------------------------------------------------%C_RESET%
-echo %C_BOLD%%C_CYAN% [5/5] KHOI DONG DICH VU VA DONG BO HE THONG%C_RESET%
-echo %C_CYAN%------------------------------------------------------------------%C_RESET%
+echo [1/2] Dang mo cua so Backend Spring Boot (Java 25 - Port %BE_PORT%)...
+set "SERVER_PORT=%BE_PORT%"
+start "Virtual Tune - Backend (Spring Boot :%BE_PORT%)" /D "%~dp0backend" cmd /k "echo [*] Dang khoi dong Spring Boot Backend tren cong %BE_PORT%... && call mvnw.cmd compile exec:java -Dserver.port=%BE_PORT%"
 
-:: Ghi file moi truong frontend de Vite ket noi Backend dung cong thuc te
-echo VITE_BACKEND_PORT=%BE_PORT%> "%~dp0frontend\.env.local"
-echo VITE_PORT=%FE_PORT%>> "%~dp0frontend\.env.local"
-echo PORT=%FE_PORT%>> "%~dp0frontend\.env.local"
-
-echo %TAG_INFO%Khoi dong Backend Spring Boot (Java 25 - Port %BE_PORT%)...
-start "Virtual Tune - Backend (Spring Boot :%BE_PORT%)" /D "%~dp0backend" cmd /k "set JAVA_HOME=%JAVA_HOME%& set PATH=%JAVA_HOME%\bin;%%PATH%%& set SERVER_PORT=%BE_PORT%& echo [*] Dang khoi dong Spring Boot Backend tren cong %BE_PORT%...& mvnw.cmd compile exec:java -Dexec.args="--server.port=%BE_PORT%" -Dserver.port=%BE_PORT%"
-
-echo %TAG_INFO%Khoi dong Frontend React Vite (React 19 - Port %FE_PORT%)...
-start "Virtual Tune - Frontend (React Vite :%FE_PORT%)" /D "%~dp0frontend" cmd /k "set PATH=%PATH%& set VITE_PORT=%FE_PORT%& set VITE_BACKEND_PORT=%BE_PORT%& echo [*] Dang khoi dong Vite Dev Server tren cong %FE_PORT% (Proxy toi Backend :%BE_PORT%)...& npx vite --port %FE_PORT%"
+echo [2/2] Dang mo cua so Frontend React Vite (React 19 - Port %FE_PORT%)...
+set "VITE_PORT=%FE_PORT%"
+set "VITE_BACKEND_PORT=%BE_PORT%"
+start "Virtual Tune - Frontend (React Vite :%FE_PORT%)" /D "%~dp0frontend" cmd /k "echo [*] Dang khoi dong Vite Dev Server tren cong %FE_PORT% (Proxy toi Backend :%BE_PORT%)... && npm run dev -- --port %FE_PORT%"
 
 echo.
-echo %C_GREEN%+----------------------------------------------------------------+%C_RESET%
-echo %C_GREEN%^|%C_BOLD%%C_WHITE%                  HE THONG SAN SANG HOAT DONG                   %C_RESET%%C_GREEN%^|%C_RESET%
-echo %C_GREEN%+----------------------------------------------------------------+%C_RESET%
-echo   %C_BOLD%%C_WHITE%* Frontend Web App :%C_RESET% %C_CYAN%http://localhost:%FE_PORT%%C_RESET%
-echo   %C_BOLD%%C_WHITE%* Backend REST API :%C_RESET% %C_GREEN%http://localhost:%BE_PORT%%C_RESET%
-echo   %C_BOLD%%C_WHITE%* H2 Database GUI  :%C_RESET% %C_YELLOW%http://localhost:%BE_PORT%/h2-console%C_RESET%
-echo %C_GREEN%+----------------------------------------------------------------+%C_RESET%
-echo %C_GREEN%^|%C_GRAY%         (Cac dich vu dang chay trong terminal rieng)           %C_RESET%%C_GREEN%^|%C_RESET%
-echo %C_GREEN%+----------------------------------------------------------------+%C_RESET%
+echo =========================================================================
+echo   DA KHOI DONG HE THONG THANH CONG!
+echo   - Backend API          : http://localhost:%BE_PORT%
+echo   - Frontend Application : http://localhost:%FE_PORT%
+echo =========================================================================
+echo   (2 ung dung dang chay trong 2 terminal rieng tren man hinh)
 echo.
-
-:: =========================================================================
-:: CHO CAC DICH VU SAN SANG VA MO TRINH DUYET
-:: =========================================================================
-echo %TAG_WAIT%Dang cho Backend Spring Boot va Frontend React khoi dong...
-
-set "BE_READY=0"
-set "FE_READY=0"
-set "WAIT_COUNT=0"
-
-:WAIT_SERVICES_READY
-timeout /t 1 /nobreak >nul 2>nul
-set /a WAIT_COUNT+=1
-
-:: Kiem tra Backend
-if "%BE_READY%"=="0" (
-    netstat -ano | findstr /r ":%BE_PORT% " | findstr "LISTENING" >nul 2>nul
-    if not errorlevel 1 (
-        set "BE_READY=1"
-        echo %TAG_OK%Backend Spring Boot [Port %BE_PORT%] da san sang hoat dong!
-    )
-)
-
-:: Kiem tra Frontend
-if "%FE_READY%"=="0" (
-    netstat -ano | findstr /r ":%FE_PORT% " | findstr "LISTENING" >nul 2>nul
-    if not errorlevel 1 (
-        set "FE_READY=1"
-        echo %TAG_OK%Frontend React Vite [Port %FE_PORT%] da san sang hoat dong!
-    )
-)
-
-:: Neu ca hai da san sang thi mo ngay trinh duyet
-if "%BE_READY%"=="1" if "%FE_READY%"=="1" goto :ALL_SERVICES_UP
-
-if %WAIT_COUNT% leq 60 goto :WAIT_SERVICES_READY
-
-:ALL_SERVICES_UP
-echo.
-echo %TAG_INFO%Dang mo ung dung tren trinh duyet: http://localhost:%FE_PORT%
+echo [3/3] Dang tu dong mo ung dung tren trinh duyet...
+timeout /t 3 /nobreak >nul 2>nul
 start http://localhost:%FE_PORT%
-timeout /t 1 /nobreak >nul 2>nul
+echo.
+echo Cua so dieu khien nay se tu dong dong sau 7 giay...
+timeout /t 7 /nobreak >nul 2>nul
 exit
 
 :: =========================================================================

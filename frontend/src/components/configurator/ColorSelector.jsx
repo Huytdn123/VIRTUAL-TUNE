@@ -15,41 +15,43 @@ export default function ColorSelector({
   selectedInterior,
   selectedGlass,
   bodyColor,
+  bodyFinish = 'Metallic',
   onBodyColorChange,
+  onBodyFinishChange,
   onRimColorChange,
   onInteriorColorChange,
   onGlassColorChange,
   onCustomBodyColorChange,
   isDark = true,
 }) {
+  const PAINT_FINISHES = [
+    { id: 'Gloss', label: 'Gloss' },
+    { id: 'Metallic', label: 'Metallic' },
+    { id: 'Pearl', label: 'Pearl' },
+    { id: 'Satin', label: 'Satin' },
+    { id: 'Matte', label: 'Matte' },
+  ]
+
   return (
     <div className="space-y-3.5">
       {/* Body Color */}
       <div>
         <div className="flex items-center justify-between mb-2">
           <div>
-            <h3 className={`text-[11px] font-black uppercase tracking-wider ${
-              isDark ? 'text-white/50' : 'text-slate-800'
-            }`}>Body Paint</h3>
-            <p className={`text-sm font-black leading-tight mt-0.5 ${
-              isDark ? 'text-white' : 'text-slate-950'
-            }`}>{selectedBody?.name}</p>
-            <p className={`text-[10px] font-mono font-semibold ${
-              isDark ? 'text-white/40' : 'text-slate-600'
-            }`}>{selectedBody?.finish} · {selectedBody?.hex}</p>
+            <h3 className="text-[10px] font-black uppercase tracking-widest text-white/50">Body Paint</h3>
+            <p className="text-xs font-bold text-white leading-tight">{selectedBody?.name}</p>
+            <p className="text-[9px] font-mono text-white/30">{bodyFinish || selectedBody?.finish} · {bodyColor || selectedBody?.hex}</p>
           </div>
           <div
-            className={`w-9 h-9 rounded-xl border-2 shadow-sm shrink-0 ${
-              isDark ? 'border-white/20' : 'border-slate-300'
-            }`}
-            style={{ backgroundColor: selectedBody?.hex }}
+            className="w-8 h-8 rounded-lg border-2 border-white/20 shadow-md shrink-0"
+            style={{ backgroundColor: bodyColor || selectedBody?.hex }}
           />
         </div>
         <div className="grid grid-cols-4 gap-1.5">
           {bodyColors.map(c => (
             <button
               key={c.hex}
-              onClick={() => onBodyColorChange && onBodyColorChange(c)}
+              onClick={() => onBodyColorChange?.(c)}
               title={c.name}
               className={`relative h-7 rounded-lg transition-all duration-150 border cursor-pointer ${
                 selectedBody?.hex === c.hex
@@ -70,6 +72,34 @@ export default function ColorSelector({
             </button>
           ))}
         </div>
+
+        {/* Paint Finish Presets */}
+        {onBodyFinishChange && (
+          <div className="mt-2">
+            <span className="text-[9px] font-black uppercase tracking-widest text-white/35 block mb-1">
+              Paint Finish
+            </span>
+            <div className="grid grid-cols-5 gap-1">
+              {PAINT_FINISHES.map(fin => {
+                const isActive = (bodyFinish || 'METALLIC').toUpperCase() === fin.id
+                return (
+                  <button
+                    key={fin.id}
+                    type="button"
+                    onClick={() => onBodyFinishChange(fin.id)}
+                    className={`py-1 rounded-md text-[9.5px] font-bold transition-all border ${
+                      isActive
+                        ? 'bg-primary/25 border-primary text-white shadow-sm'
+                        : 'bg-white/[0.03] border-white/10 text-white/55 hover:text-white hover:border-white/25'
+                    }`}
+                  >
+                    {fin.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className={`h-px ${isDark ? 'bg-white/10' : 'bg-slate-300/80'}`} />
@@ -96,7 +126,7 @@ export default function ColorSelector({
           {rimColors.map(c => (
             <button
               key={c.hex}
-              onClick={() => onRimColorChange && onRimColorChange(c)}
+              onClick={() => onRimColorChange?.(c)}
               title={c.name}
               className={`flex-1 h-7 rounded-lg transition-all border cursor-pointer ${
                 selectedRim?.hex === c.hex
@@ -140,7 +170,7 @@ export default function ColorSelector({
           {interiorColors.map(c => (
             <button
               key={c.hex}
-              onClick={() => onInteriorColorChange && onInteriorColorChange(c)}
+              onClick={() => onInteriorColorChange?.(c)}
               title={`${c.name} (${c.finish})`}
               className={`h-7 rounded-lg transition-all relative border cursor-pointer ${
                 selectedInterior?.hex === c.hex
@@ -187,7 +217,7 @@ export default function ColorSelector({
           {glassColors.map(c => (
             <button
               key={c.hex}
-              onClick={() => onGlassColorChange && onGlassColorChange(c)}
+              onClick={() => onGlassColorChange?.(c)}
               title={c.name}
               className={`flex-1 h-7 rounded-lg transition-all border cursor-pointer ${
                 selectedGlass?.hex === c.hex
@@ -218,10 +248,8 @@ export default function ColorSelector({
           <input
             type="color"
             value={bodyColor}
-            onChange={e => onCustomBodyColorChange && onCustomBodyColorChange(e.target.value)}
-            className={`w-8 h-8 rounded-lg border-2 cursor-pointer bg-transparent ${
-              isDark ? 'border-white/20' : 'border-slate-300'
-            }`}
+            onChange={e => onCustomBodyColorChange?.(e.target.value)}
+            className="w-7 h-7 rounded border border-white/20 cursor-pointer bg-transparent"
           />
           <div className="flex-1">
             <input
@@ -230,7 +258,7 @@ export default function ColorSelector({
               onChange={e => {
                 const val = e.target.value
                 if (/^#[0-9a-fA-F]{6}$/.test(val)) {
-                  onCustomBodyColorChange && onCustomBodyColorChange(val)
+                  onCustomBodyColorChange?.(val)
                 }
               }}
               data-preserve-white="true"
