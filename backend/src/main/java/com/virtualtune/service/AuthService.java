@@ -1,24 +1,28 @@
 package com.virtualtune.service;
 
 import com.virtualtune.dto.*;
+
 import java.util.List;
+import java.util.Map;
 
 public interface AuthService {
     LoginResponse login(LoginRequest request);
 
-    LoginResponse registerGarage(RegisterGarageRequest request);
+    LoginResponse login(LoginRequest request, String clientIp);
 
-    boolean isEmailRegistered(String email);
+    RegisterGarageResponse registerGarage(RegisterGarageRequest request);
+
+    CheckEmailResponse checkEmailStatus(String email, String clientIp);
 
     UserDTO getMe();
 
-    List<UserDTO> getAllUsers();
-
-    UserDTO createUser(CreateUserRequest request);
+    List<UserDTO> getAllUsers(Integer filterGarageId);
 
     UserDTO updateUserRole(Long userId, UpdateRoleRequest request);
 
     UserDTO updateUserStatus(Long userId, UpdateUserStatusRequest request);
 
-    void deleteUser(Long userId);
+    StaffHandoverSummaryDTO getStaffHandoverSummary(Long userId);
+
+    Map<String, Object> archiveOrDeleteUser(Long userId, ArchiveOrDeleteStaffRequest request);
 }

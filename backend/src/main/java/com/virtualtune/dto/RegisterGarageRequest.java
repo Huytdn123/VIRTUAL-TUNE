@@ -14,4 +14,6 @@ public class RegisterGarageRequest {
     private String phone;
     private String address;
     private String password;
+    private Boolean acceptedTerms;
+    private String frontendOrigin;
 }

@@ -23,6 +23,15 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "BAD_REQUEST", ex.getMessage()));
     }
 
+    @ExceptionHandler(ApiBusinessException.class)
+    public ResponseEntity<ErrorResponse> handleApiBusinessException(ApiBusinessException ex) {
+        ErrorResponse body = new ErrorResponse(ex.getHttpStatus().value(), ex.getErrorCode(), ex.getMessage());
+        body.setRetryAfterSeconds(ex.getRetryAfterSeconds());
+        body.setFailedAttempts(ex.getFailedAttempts());
+        body.setEmail(ex.getEmail());
+        return ResponseEntity.status(ex.getHttpStatus()).body(body);
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationErrors(MethodArgumentNotValidException ex) {
         String msg = ex.getBindingResult().getFieldErrors().stream()

@@ -903,7 +903,7 @@ export default function ConfiguratorPage() {
         camera={{ position: DEFAULT_CAMERA_POS, fov: 42 }}
         shadows
         dpr={[1, 2]}
-        gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: 3, toneMappingExposure: themeCfg.isLight ? 1.04 : 1.38 }}
+        gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: 3, toneMappingExposure: themeCfg.isLight ? 0.96 : 1.0 }}
         onCreated={({ gl }) => { canvasDomRef.current = gl.domElement }}
         style={{ background: 'transparent' }}
       >

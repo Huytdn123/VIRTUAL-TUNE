@@ -1,167 +1,201 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { authApi } from '../services/api'
 import { useAuth } from '../contexts/AuthContext'
+import AuthSplitLayout, {
+  authInputClass,
+  AuthFieldError,
+  PasswordStrengthMeter
+} from '../components/auth/AuthSplitLayout'
+import { getEnglishApiError } from '../utils/authErrorMessages'
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const { openLoginModal } = useAuth()
+  const { logout } = useAuth()
 
   const token = searchParams.get('token') || ''
+
+  const [validating, setValidating] = useState(true)
+  const [tokenValid, setTokenValid] = useState(false)
+  const [tokenEmail, setTokenEmail] = useState('')
+  const [validationError, setValidationError] = useState(null)
+
   const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [fieldError, setFieldError] = useState(null)
+  const [submitError, setSubmitError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState(null)
-  const [successMsg, setSuccessMsg] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    const checkToken = async () => {
+      if (!token) {
+        setValidating(false)
+        setTokenValid(false)
+        setValidationError('Missing password reset token in URL.')
+        return
+      }
+      setValidating(true)
+      try {
+        const res = await authApi.validateResetToken(token)
+        if (!active) return
+        if (res?.valid) {
+          setTokenValid(true)
+          setTokenEmail(res.email || '')
+        } else {
+          setTokenValid(false)
+          setValidationError('Password reset link is invalid, expired, or has already been used.')
+        }
+      } catch (err) {
+        if (!active) return
+        setTokenValid(false)
+        setValidationError(
+          getEnglishApiError(err, 'Password reset link is invalid, expired, or has already been used.')
+        )
+      } finally {
+        if (active) setValidating(false)
+      }
+    }
+    void checkToken()
+    return () => {
+      active = false
+    }
+  }, [token])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    setError(null)
+    if (submitting || !tokenValid) return
+    setFieldError(null)
+    setSubmitError(null)
 
-    if (!token) {
-      setError('Missing password reset token in URL.')
-      return
-    }
-    if (newPassword.length < 6) {
-      setError('New password must be at least 6 characters.')
-      return
-    }
-    if (newPassword !== confirmPassword) {
-      setError('Confirmation password does not match.')
+    if (!newPassword || newPassword.length < 8) {
+      setFieldError('New password must be at least 8 characters.')
       return
     }
 
     setSubmitting(true)
     try {
-      await authApi.resetPassword({
-        token,
-        newPassword,
-        confirmPassword
+      const res = await authApi.resetPassword({ token, newPassword })
+      const resolvedEmail = res?.email || tokenEmail || ''
+      await logout()
+      const query = new URLSearchParams({ reset: '1' })
+      if (resolvedEmail) query.set('email', resolvedEmail)
+      void navigate(`/login?${query.toString()}`, {
+        replace: true,
+        state: { email: resolvedEmail, passwordReset: true }
       })
-      setSuccessMsg('Your password has been reset successfully. You can now sign in with your new password.')
-      setNewPassword('')
-      setConfirmPassword('')
     } catch (err) {
-      setError(err.response?.data?.message || 'Reset link is invalid or has expired.')
+      setSubmitError(
+        getEnglishApiError(err, 'Reset link has expired or is no longer valid.')
+      )
     } finally {
       setSubmitting(false)
     }
   }
 
-  const handleProceedLogin = () => {
-    void navigate('/')
-    openLoginModal()
-  }
-
   return (
-    <div className="min-h-[calc(100vh-64px)] py-12 px-4 sm:px-6 bg-[#F3F5FA] dark:bg-[#0B0C10] text-[#111827] dark:text-[#F8FAFC] flex items-center justify-center transition-colors duration-200">
-      <div
-        className="w-full max-w-md rounded-2xl p-6 sm:p-8 bg-white dark:bg-[#14151D] border border-slate-200 dark:border-[#282A3A] shadow-lg space-y-6"
-        data-preserve-white="true"
-      >
-        <div className="space-y-2">
-          <div className="w-11 h-11 rounded-xl bg-[#EEF2FF] dark:bg-[#1B1D28] border border-[#0213B2]/20 flex items-center justify-center text-[#0213B2] dark:text-[#60A5FA]">
-            <span className="material-symbols-outlined text-2xl">key</span>
-          </div>
-          <h1 className="text-xl font-extrabold font-['Montserrat'] text-[#111827] dark:text-[#F8FAFC]">
-            Set New Password
-          </h1>
-          <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-            This link can only be used once. Choose a new password for your account.
-          </p>
-        </div>
-
-        {!token && !successMsg && (
-          <div className="p-3.5 rounded-xl text-xs font-medium bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 space-y-2">
-            <p>No password reset token found in the URL.</p>
-            <Link to="/forgot-password" className="inline-block font-bold underline">
-              Request a new reset link here
-            </Link>
-          </div>
-        )}
-
-        {error && (
-          <div className="p-3.5 rounded-xl text-xs font-medium bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 flex items-center gap-2">
-            <span className="material-symbols-outlined text-base shrink-0">error</span>
-            <span>{error}</span>
-          </div>
-        )}
-
-        {successMsg ? (
-          <div className="space-y-4">
-            <div className="p-4 rounded-xl text-xs font-medium bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 flex items-start gap-2">
-              <span className="material-symbols-outlined text-base shrink-0 mt-0.5">check_circle</span>
-              <span>{successMsg}</span>
-            </div>
-            <button
-              type="button"
-              onClick={handleProceedLogin}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#0213B2] hover:bg-[#0115BC] text-white text-xs font-['Montserrat'] font-bold uppercase tracking-wider shadow-md transition-all cursor-pointer"
-            >
-              Sign In Now
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label htmlFor="reset-new-pwd" className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
-                New Password <span className="text-red-600">*</span>
-              </label>
-              <input
-                id="reset-new-pwd"
-                type="password"
-                required
-                minLength={6}
-                disabled={!token}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="At least 6 characters"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#1B1D28] border border-slate-300 dark:border-[#282A3A] text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0213B2] focus:ring-1 focus:ring-[#0213B2] disabled:opacity-50"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="reset-confirm-pwd" className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
-                Confirm New Password <span className="text-red-600">*</span>
-              </label>
-              <input
-                id="reset-confirm-pwd"
-                type="password"
-                required
-                minLength={6}
-                disabled={!token}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter new password"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#1B1D28] border border-slate-300 dark:border-[#282A3A] text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0213B2] focus:ring-1 focus:ring-[#0213B2] disabled:opacity-50"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting || !token}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#0213B2] hover:bg-[#0115BC] text-white text-xs font-['Montserrat'] font-bold uppercase tracking-wider shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-            >
-              <span className="material-symbols-outlined text-base">verified_user</span>
-              <span>{submitting ? 'Updating...' : 'Reset Password'}</span>
-            </button>
-          </form>
-        )}
-
-        <div className="pt-4 border-t border-slate-100 dark:border-[#282A3A] flex items-center justify-between text-xs">
-          <Link to="/forgot-password" className="font-semibold text-slate-600 dark:text-slate-400 hover:text-[#0213B2] hover:underline">
-            Request another link
+    <AuthSplitLayout
+      badgeText="Set New Password"
+      title="Reset Account Password"
+      subtitle="After updating your password, all active sessions on other devices will be signed out."
+      footerSlot={
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link to="/forgot-password" className="text-slate-600 dark:text-slate-300 hover:underline">
+            Request a new link
           </Link>
-          <button
-            type="button"
-            onClick={handleProceedLogin}
-            className="font-semibold text-[#0213B2] dark:text-[#60A5FA] hover:underline cursor-pointer"
-          >
+          <Link to="/login" className="font-bold text-[#0213B2] dark:text-[#93C5FD] hover:underline">
             Sign In
-          </button>
+          </Link>
         </div>
-      </div>
-    </div>
+      }
+    >
+      {validating && (
+        <div className="py-8 text-center space-y-3">
+          <div className="w-9 h-9 mx-auto border-3 border-[#60A5FA] border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs text-slate-200">Validating your reset link...</p>
+        </div>
+      )}
+
+      {!validating && !tokenValid && (
+        <div className="space-y-4">
+          <div className="p-4 rounded-[12px] bg-red-950/60 border border-red-400/40 text-red-200 text-xs flex items-start gap-2.5 leading-relaxed">
+            <span className="material-symbols-outlined text-base shrink-0 mt-0.5">link_off</span>
+            <span>{validationError}</span>
+          </div>
+          <Link
+            to="/forgot-password"
+            className="w-full h-12 rounded-[12px] bg-[#0213B2] hover:bg-[#0115BC] text-white text-sm font-bold font-['Montserrat'] flex items-center justify-center"
+          >
+            Request New Reset Link
+          </Link>
+        </div>
+      )}
+
+      {!validating && tokenValid && (
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          {tokenEmail && (
+            <div className="p-3 rounded-[12px] bg-[#1B1E2E] border border-white/15 text-xs text-slate-200">
+              Account: <strong className="text-white">{tokenEmail}</strong>
+            </div>
+          )}
+
+          {submitError && (
+            <div className="p-3.5 rounded-[12px] bg-red-950/60 border border-red-400/40 text-red-200 text-xs flex items-center gap-2">
+              <span className="material-symbols-outlined text-base shrink-0">error</span>
+              <span>{submitError}</span>
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="reset-single-pwd" className="block text-xs font-semibold text-slate-700 dark:text-slate-100 mb-1.5">
+              New Password <span className="text-red-500 dark:text-red-400">*</span>
+            </label>
+            <div className="relative">
+              <input
+                id="reset-single-pwd"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => {
+                  setNewPassword(e.target.value)
+                  if (fieldError) setFieldError(null)
+                  if (submitError) setSubmitError(null)
+                }}
+                placeholder="Enter new password (min 8 characters)"
+                className={`${authInputClass(Boolean(fieldError))} pr-11`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-lg">
+                  {showPassword ? 'visibility_off' : 'visibility'}
+                </span>
+              </button>
+            </div>
+            <AuthFieldError message={fieldError} />
+            <PasswordStrengthMeter password={newPassword} />
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full h-12 px-5 rounded-[12px] bg-[#0213B2] hover:bg-[#0115BC] text-white text-sm font-bold font-['Montserrat'] shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55"
+          >
+            {submitting ? (
+              <>
+                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <span>Saving Password...</span>
+              </>
+            ) : (
+              <span>Save New Password</span>
+            )}
+          </button>
+        </form>
+      )}
+    </AuthSplitLayout>
   )
 }

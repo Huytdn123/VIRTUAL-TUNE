@@ -1,37 +1,4 @@
-import axios from 'axios'
-import { API_BASE } from './client/httpClient'
-
-const ENABLE_MOCK = true
-
-const client = axios.create({
-  baseURL: API_BASE,
-  timeout: 10000,
-  headers: {
-    'Content-Type': 'application/json'
-  }
-})
-
-// Attach Bearer JWT token automatically to every outgoing request
-client.interceptors.request.use((config) => {
-  const token = localStorage.getItem('vt_auth_token')
-  if (token && !token.startsWith('VT-TOKEN-OFFLINE-')) {
-    config.headers.Authorization = `Bearer ${token}`
-  }
-  return config
-}, (error) => {
-  return Promise.reject(error)
-})
-
-// Handle 401 Unauthorized globally
-client.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      // Optional: dispatch event or handle token expiration
-    }
-    return Promise.reject(error)
-  }
-)
+import client, { API_BASE, ENABLE_MOCK } from './client/httpClient'
 
 export const normalizeCar = (c) => {
   if (!c) return c
@@ -287,7 +254,7 @@ export const garageApi = {
   }
 }
 
-export { authApi, userApi } from './authService'
+export { authApi, userApi, subscriptionApi, adminApi } from './authService'
 
 export const buildApi = {
   create: async (data) => {

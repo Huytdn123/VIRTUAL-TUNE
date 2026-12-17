@@ -1,8 +1,17 @@
-VIRTUAL TUNE – Tài liệu Đặc tả Yêu cầu (SRS) v1.1
+VIRTUAL TUNE – Tài liệu Đặc tả Yêu cầu (SRS) v1.2
 Nền tảng SaaS B2B mô phỏng 3D và hỗ trợ bán hàng, quản trị xưởng độ xe. Đồ án EXE101, Nhóm 1.
-Ngày lập v1.0: 13/10/2026. Ngày cập nhật v1.1: 16/12/2026. Căn cứ đồng bộ: Final Report EXE101 Group 1.
-Quy ước đánh dấu trong tài liệu: [MỚI] là yêu cầu hoặc mục thêm mới ở v1.1; [SỬA] là nội dung đã thay đổi so với v1.0; [CẦN XÁC NHẬN] là đề xuất nhóm phải chốt.
-0. Tóm tắt thay đổi v1.0 → v1.1
+Ngày lập v1.0: 13/10/2026. Ngày cập nhật v1.1: 16/12/2026. Ngày cập nhật v1.2: 17/12/2026. Căn cứ đồng bộ: Final Report EXE101 Group 1.
+Quy ước đánh dấu trong tài liệu: [MỚI] là yêu cầu hoặc mục thêm mới; [SỬA] là nội dung đã thay đổi; [CẦN XÁC NHẬN] là đề xuất nhóm phải chốt.
+0. Tóm tắt thay đổi v1.1 → v1.2 (và v1.0 → v1.1)
+• [SỬA] AUTH-02 (v1.2): đăng ký xưởng tạo Garage và OWNER ở trạng thái chưa xác minh; dùng thử 14 ngày chỉ bắt đầu khi xác minh email thành công.
+• [SỬA] AUTH-04 (v1.2): hạn mức ghế nhân viên tính theo tài khoản ACTIVE + PENDING (không tính LOCKED và ARCHIVED); vòng đời PENDING → ACTIVE ↔ LOCKED → ARCHIVED; mở khóa phải kiểm tra còn ghế trống.
+• [SỬA] AUTH-06 (v1.2): nâng từ Should lên Must; bắt buộc xác minh email trước khi vào app; liên kết hiệu lực 24 giờ dùng một lần, gửi lại cách nhau tối thiểu 60 giây, tự động xóa tài khoản chưa xác minh quá 7 ngày.
+• [MỚI] AUTH-07 (Must, v1.2): mời nhân viên chỉ qua email (liên kết 7 ngày, dùng một lần, tự đặt mật khẩu và xác minh email), hỗ trợ gửi lại và hủy lời mời.
+• [MỚI] AUTH-08 (Should, v1.2): bàn giao Lead CRM và Work Order đang phụ trách khi khóa hoặc lưu trữ nhân viên.
+• [MỚI] AUTH-09 (Should, v1.2): đổi mật khẩu, đặt lại mật khẩu hoặc khóa tài khoản sẽ đăng xuất toàn bộ phiên đang hoạt động (token_version).
+• [SỬA] ADM-04 (v1.2): quy định ngoại lệ ở chế độ chỉ xem (cho phép khóa, lưu trữ, hủy lời mời đang chờ, gửi link đặt lại mật khẩu; chặn mời mới, mở khóa, đổi vai trò).
+• [MỚI] ADM-09 (Should, v1.2): Admin nền tảng xác minh thủ công email cho chủ xưởng khi cần hỗ trợ demo.
+• [SỬA] Mục 3.1, 3.2 và 7 (v1.2): bổ sung Nhóm công việc (work_group: Tư vấn / Kỹ thuật) cho STAFF; thêm EmailVerificationTokens, Invitations, cột email_verified_at, status, work_group, token_version trên Users.
 • [MỚI] Nhóm yêu cầu White-label (WL), Xuất ảnh/video (MED), Onboarding và giới thiệu (ONB).
 • [SỬA] So sánh trước/sau (split-screen) nâng từ Could lên Must (3D-11).
 • [SỬA] Gói thuê bao có giá cụ thể: Starter 499.000, Pro 899.000, Business 1.490.000 VND/tháng; đổi tên Enterprise thành Business; chỉnh hạn mức cho khớp xưởng 6–20 nhân viên.
@@ -74,12 +83,13 @@ Ngoài phạm vi (giai đoạn này): thanh toán online, hóa đơn điện t�
 • ADMIN: quản trị nền tảng: xưởng, gói, danh mục xe, phụ tùng, model 3D, quy tắc fitment/compliance.
 • GARAGE_OWNER: chủ xưởng: toàn quyền trong xưởng, quản lý nhân viên, cấu hình chiết khấu và thương hiệu.
 • LEAD_TECHNICIAN: kỹ thuật viên trưởng: gán thợ, cập nhật WO, xem kho.
-• STAFF (Sales/Technician): nhân viên: tư vấn 3D, CRM, báo giá (theo quyền), thi công.
+• STAFF (Nhóm công việc: Tư vấn / Kỹ thuật): nhân viên: tư vấn 3D, CRM, báo giá (theo quyền), thi công. Nhóm Tư vấn mặc định vào Studio 3D (`/configurator`), nhóm Kỹ thuật vào danh sách Work Order được gán.
 • GUEST: người xem link chia sẻ bản độ, không đăng nhập.
 3.2 Ma trận phân quyền [SỬA]
 • Quản lý xưởng và gói thuê bao: ADMIN toàn quyền; OWNER chỉ xem xưởng của mình; các vai trò còn lại không có quyền.
 • Quản lý xe, phụ tùng, model 3D, quy tắc: ADMIN toàn quyền; OWNER, LEAD, STAFF chỉ xem; GUEST không có quyền.
-• Quản lý nhân viên: OWNER toàn quyền; ADMIN chỉ xem; các vai trò còn lại không có quyền.
+• [SỬA] Quản lý nhân viên: OWNER toàn quyền mời qua email, phân nhóm công việc (Tư vấn / Kỹ thuật), khóa/mở khóa, lưu trữ/xóa và bàn giao công việc; ADMIN chỉ xem (lọc theo xưởng); các vai trò còn lại không có quyền.
+• [MỚI] Xác minh email thủ công: ADMIN có quyền xác minh email thủ công cho chủ xưởng khi cần hỗ trợ demo (ADM-09).
 • Studio 3D và lưu bản độ: OWNER toàn quyền; LEAD và STAFF tạo, xem, sửa; ADMIN chỉ xem; GUEST chỉ xem qua link chia sẻ.
 • [MỚI] Cấu hình thương hiệu xưởng (White-label): OWNER toàn quyền; các vai trò còn lại chỉ xem.
 • [MỚI] Xuất ảnh/video: OWNER, LEAD, STAFF được xuất; ADMIN và GUEST không có quyền.
@@ -135,21 +145,25 @@ Ghi chú: dùng thử 14 ngày áp dụng cho mọi xưởng mới, với đầy
 5. Yêu cầu chức năng
 Ưu tiên theo MoSCoW: M (Must), S (Should), C (Could), W (Won't, giai đoạn này).
 5.1 Xác thực, đăng ký và tài khoản (AUTH)
-• AUTH-01 (Must, đã có): đăng nhập JWT, phân quyền theo vai trò.
-• AUTH-02 (Must, chưa có): xưởng tự đăng ký gồm tên xưởng, chủ xưởng, email, SĐT, mật khẩu; tự tạo tài khoản OWNER và gói dùng thử.
-• AUTH-03 (Must, chưa có): quên mật khẩu: nhập email, nhận link đặt lại có thời hạn, dùng một lần.
-• AUTH-04 (Must, một phần): chủ xưởng tạo, khóa, xóa tài khoản nhân viên, không vượt hạn mức gói.
-• AUTH-05 (Must, đã có): quản lý hồ sơ cá nhân, đổi mật khẩu.
-• AUTH-06 (Should, chưa có): xác minh email khi đăng ký.
+• AUTH-01 (Must, đã có): đăng nhập JWT, phân quyền theo vai trò và nhóm công việc, giới hạn số lần đăng nhập sai kèm đếm ngược khóa tạm thời.
+• AUTH-02 (Must, đã có) [SỬA]: xưởng tự đăng ký gồm tên xưởng, chủ xưởng, email, SĐT, mật khẩu; tạo xưởng và OWNER ở trạng thái chưa xác minh (chưa auto-login); gói dùng thử 14 ngày (quyền gói Pro) chỉ bắt đầu tại thời điểm xác minh email.
+• AUTH-03 (Must, đã có): quên mật khẩu: nhập email, nhận link đặt lại có thời hạn (30 phút), dùng một lần; kiểm tra tính hợp lệ của link trước khi mở form.
+• AUTH-04 (Must, đã có) [SỬA]: chủ xưởng quản lý vòng đời nhân viên (`PENDING → ACTIVE ↔ LOCKED → ARCHIVED`), đổi vai trò/nhóm công việc, khóa/mở khóa, lưu trữ/xóa (xóa cứng chỉ khi chưa có dữ liệu liên quan); hạn mức ghế tính theo tài khoản `ACTIVE + PENDING` (không tính `LOCKED` và `ARCHIVED`); mở khóa phải kiểm tra còn ghế trống.
+• AUTH-05 (Must, đã có): quản lý hồ sơ cá nhân, đổi mật khẩu (yêu cầu mật khẩu cũ).
+• AUTH-06 (Must, đã có) [SỬA]: nâng từ Should lên Must; bắt buộc xác minh email trước khi vào ứng dụng; token SHA-256 hiệu lực 24 giờ, dùng một lần, gửi lại cách nhau tối thiểu 60 giây, cho phép đổi email trước khi xác minh, tự động xóa tài khoản chưa xác minh quá 7 ngày.
+• AUTH-07 (Must, đã có) [MỚI]: mời nhân viên chỉ qua email (`/accept-invite?token=...`, token SHA-256 hiệu lực 7 ngày, dùng một lần), nhân viên tự đặt mật khẩu và đồng thời xác minh email; hỗ trợ gửi lại (vô hiệu link cũ) và hủy lời mời.
+• AUTH-08 (Should, đã có) [MỚI]: trước khi khóa hoặc lưu trữ nhân viên, hiển thị số lượng Lead CRM và Work Order đang phụ trách để chủ xưởng chọn người nhận bàn giao và xác nhận.
+• AUTH-09 (Should, đã có) [MỚI]: đổi mật khẩu, đặt lại mật khẩu hoặc khóa tài khoản sẽ thu hồi ngay mọi phiên đăng nhập đang hoạt động (`token_version`), đồng thời hỗ trợ nút đăng xuất khỏi tất cả thiết bị.
 Acceptance criteria:
-• AUTH-02: đăng ký hợp lệ tạo xưởng mới, tài khoản OWNER, gói dùng thử 14 ngày; email trùng bị từ chối với thông báo rõ ràng.
-• AUTH-03: link hết hạn sau 30 phút (cấu hình được) và vô hiệu sau khi dùng; phản hồi không tiết lộ email có tồn tại hay không.
-• AUTH-04: khi đạt hạn mức, nút tạo nhân viên bị vô hiệu kèm gợi ý nâng cấp gói.
+• AUTH-02/06: đăng ký hợp lệ tạo xưởng và OWNER chưa xác minh rồi chuyển sang `/verify-email` (chưa tạo Trial); liên kết xác minh hiệu lực 24 giờ và dùng một lần; gửi lại không sớm hơn 60 giây; mở link hợp lệ kích hoạt Trial 14 ngày và vào `/dashboard`; tài khoản chưa xác minh quá 7 ngày bị xóa tự động.
+• AUTH-03/09: link đặt lại mật khẩu hết hạn sau 30 phút (cấu hình được), dùng một lần và không tiết lộ email có tồn tại hay không; đặt lại hoặc đổi mật khẩu đăng xuất mọi phiên cũ ngay lập tức.
+• AUTH-04/07/08: mở liên kết mời nhân viên đồng thời xác minh email; hạn mức ghế đếm `ACTIVE + PENDING`; khi đạt hạn mức, nút mời và mở khóa bị vô hiệu và backend từ chối với mã lỗi rõ ràng (`SEAT_LIMIT_REACHED`); khóa/lưu trữ có Lead/WO đang mở bắt buộc chọn người nhận bàn giao.
 5.2 Quản trị nền tảng và thuê bao (ADM)
 • ADM-01 (Must): danh sách xưởng: trạng thái, gói, ngày hết hạn, số nhân viên.
 • ADM-02 (Must): định nghĩa gói thuê bao, hạn mức và các tính năng theo gói (White-label, xuất video).
 • ADM-03 (Must): gán, kích hoạt, gia hạn gói cho xưởng (mô phỏng thanh toán).
-• ADM-04 (Must): khóa hoặc mở xưởng; xưởng hết hạn chuyển chế độ chỉ xem.
+• ADM-04 (Must) [SỬA]: khóa hoặc mở xưởng; xưởng hết hạn/bị khóa chuyển chế độ chỉ xem nhưng vẫn cho phép khóa nhân viên, lưu trữ nhân viên, hủy lời mời đang chờ và gửi link đặt lại mật khẩu; chặn mời nhân viên mới, mở khóa nhân viên và đổi vai trò.
+• ADM-09 (Should, đã có) [MỚI]: Admin nền tảng có thao tác xác minh thủ công email cho chủ xưởng để hỗ trợ khi gửi email gặp sự cố trong lúc demo.
 • ADM-05 (Must) [SỬA]: quản lý danh mục xe (5 xe cố định ở MVP, xe thứ 6 là Could) và thông số kỹ thuật.
 • ADM-06 (Must): quản lý phụ tùng toàn cục: thông tin, thông số, xe tương thích, model 3D.
 • ADM-07 (Should) [SỬA]: dashboard nền tảng: số xưởng, doanh thu thuê bao, xưởng sắp hết hạn, tỷ lệ chuyển từ dùng thử sang trả phí.
@@ -295,8 +309,10 @@ Acceptance criteria:
 • Garage (mới) [SỬA]: id, tên, địa chỉ, trạng thái, subscription_id, logo, màu chủ đạo, tên hiển thị, mã giới thiệu.
 • Plan (mới) [SỬA]: tên, hạn mức nhân viên/khoang/bản độ, giá tháng/năm, cờ tính năng (màu chủ đạo, ẩn thương hiệu, xuất video).
 • Subscription (mới): garage, plan, chu kỳ, ngày bắt đầu/hết hạn, trạng thái (TRIAL, ACTIVE, EXPIRED, LOCKED).
-• User: thêm garage_id; vai trò ADMIN, OWNER, LEAD, STAFF.
-• PasswordResetToken (mới): user, token băm, hạn dùng, đã dùng.
+• User [SỬA]: thêm `garage_id`, `work_group` (`SALES` / `TECHNICIAN`), `email_verified_at`, `status` (`PENDING` / `ACTIVE` / `LOCKED` / `ARCHIVED`), `token_version`, `failed_login_attempts`, `locked_until`; vai trò `ADMIN`, `GARAGE_OWNER`, `LEAD_TECHNICIAN`, `STAFF`, `GUEST`.
+• EmailVerificationToken (mới) [MỚI]: `user`, `token_hash` (SHA-256), `expires_at` (24 giờ), `used`, `used_at`.
+• Invitation (mới) [MỚI]: `garage`, `user`, `invited_by`, `email`, `full_name`, `role_code`, `work_group`, `token_hash` (SHA-256), `status` (`PENDING`/`ACCEPTED`/`CANCELLED`/`EXPIRED`), `expires_at` (7 ngày).
+• PasswordResetToken (mới): `user`, `token_hash` (SHA-256), `expires_at` (30 phút), `used`, `used_at`.
 • Customer, CustomerVehicle, Lead, ConsultationNote (mới): CRM, đều có garage_id.
 • Car, Part (toàn cục): thêm thông số fitment mở rộng, nguồn dữ liệu, người cập nhật, model 3D, loại phụ tùng, xe tương thích.
 • FitmentRule, ComplianceRule (mới) [SỬA]: quy tắc cấu hình được, có phiên bản, căn cứ, tầng triển khai (MVP/mở rộng), ngày rà soát và người rà soát.
@@ -308,7 +324,7 @@ Acceptance criteria:
 • MediaExport (mới) [MỚI]: garage, build, người xuất, loại (ảnh/video), thời điểm; phục vụ giới hạn theo gói và thống kê.
 • Referral (mới) [MỚI]: garage giới thiệu, garage được giới thiệu, trạng thái, ưu đãi.
 8. Đối chiếu hiện trạng và việc cần làm
-• Auth: hiện trạng xong. Còn thiếu: đăng ký xưởng, quên mật khẩu, hạn mức nhân viên. Ưu tiên: cao.
+• Auth [SỬA]: đã hoàn thành đầy đủ Flow 1 (đăng ký xưởng, xác minh email 24h, tự động dọn tài khoản >7 ngày, đăng nhập `/login` + khóa tạm 5 lần sai, quên/đặt lại mật khẩu 30 phút, thu hồi phiên `token_version`, mời nhân viên qua email 7 ngày, hạn mức ghế `ACTIVE + PENDING`, bàn giao Lead/WO, ngoại lệ chế độ chỉ xem 4B, xác minh thủ công `ADM-09`). Ưu tiên: đã xong.
 • Thuê bao/Admin: chưa có. Còn thiếu: Garage, Plan, Subscription, màn hình Admin. Ưu tiên: cao.
 • Studio 3D [SỬA]: cơ bản. Còn thiếu: phụ tùng 3D cho 5 xe, split-screen, lọc theo fitment, gắn CRM, nội thất (Should). Ưu tiên: cao.
 • White-label và xuất ảnh/video [MỚI]: chưa có. Còn thiếu: toàn bộ. Ưu tiên: cao (là lợi thế cạnh tranh trong báo cáo).

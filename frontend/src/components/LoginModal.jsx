@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { authInputClass, AuthFieldError } from './auth/AuthSplitLayout'
+import { getEnglishCodeMessage } from '../utils/authErrorMessages'
 
 const logoImg = '/images/logo.jpg'
 const IS_DEV_MODE = import.meta.env.DEV
@@ -8,15 +10,16 @@ const IS_DEV_MODE = import.meta.env.DEV
 const DEMO_ACCOUNTS = [
   { label: 'Garage Owner', username: 'admin_garage', password: 'password123' },
   { label: 'Lead Technician', username: 'tech_lead', password: 'password123' },
-  { label: 'Staff', username: 'tech_junior', password: 'password123' }
+  { label: 'Sales Staff', username: 'sales_staff', password: 'password123' },
+  { label: 'Tech Staff', username: 'tech_junior', password: 'password123' }
 ]
 
 /**
- * LoginModal - Clean unified dark authentication modal in English.
+ * LoginModal - Re-authentication overlay shown only when a session expires mid-use.
  */
 export default function LoginModal() {
   const navigate = useNavigate()
-  const { loginModalOpen, closeLoginModal, login } = useAuth()
+  const { loginModalOpen, sessionExpiredReason, closeLoginModal, login } = useAuth()
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -25,6 +28,8 @@ export default function LoginModal() {
   const [showDemoAccounts, setShowDemoAccounts] = useState(false)
   const [fieldErrors, setFieldErrors] = useState({ username: null, password: null })
   const [authError, setAuthError] = useState(null)
+  const [failedAttempts, setFailedAttempts] = useState(0)
+  const [lockoutSeconds, setLockoutSeconds] = useState(0)
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
@@ -35,8 +40,17 @@ export default function LoginModal() {
       }
       setFieldErrors({ username: null, password: null })
       setAuthError(null)
+      setFailedAttempts(0)
     }
   }, [loginModalOpen])
+
+  useEffect(() => {
+    if (lockoutSeconds <= 0) return undefined
+    const timer = setInterval(() => {
+      setLockoutSeconds((prev) => (prev <= 1 ? 0 : prev - 1))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [lockoutSeconds])
 
   if (!loginModalOpen) return null
 
@@ -53,17 +67,12 @@ export default function LoginModal() {
     void navigate(path)
   }
 
-  const handlePickDemo = (account) => {
-    setUsername(account.username)
-    setPassword(account.password)
-    setFieldErrors({ username: null, password: null })
-    setAuthError(null)
-  }
-
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (loading || lockoutSeconds > 0) return
+
     const nextFieldErrors = {
-      username: !username.trim() ? 'Please enter your username or email.' : null,
+      username: !username.trim() ? 'Please enter your email or username.' : null,
       password: !password ? 'Please enter your password.' : null
     }
     setFieldErrors(nextFieldErrors)
@@ -78,12 +87,22 @@ export default function LoginModal() {
     setLoading(false)
 
     if (!res.success) {
-      const msg = res.message || 'Invalid username/email or password.'
-      setAuthError(msg)
-      setFieldErrors({
-        username: null,
-        password: msg
-      })
+      if (res.code === 'EMAIL_NOT_VERIFIED') {
+        const targetEmail = res.email || username.trim()
+        handleNavigate(`/verify-email?email=${encodeURIComponent(targetEmail)}`)
+        return
+      }
+      if (res.failedAttempts) {
+        setFailedAttempts(res.failedAttempts)
+      } else {
+        setFailedAttempts((prev) => prev + 1)
+      }
+      if (res.code === 'ACCOUNT_TEMP_LOCKED' && res.retryAfterSeconds) {
+        setLockoutSeconds(Number(res.retryAfterSeconds))
+      }
+      setAuthError(
+        getEnglishCodeMessage(res.code, res.retryAfterSeconds, 'Incorrect email or password.')
+      )
     } else {
       setPassword('')
       setShowPassword(false)
@@ -91,14 +110,11 @@ export default function LoginModal() {
     }
   }
 
-  const hasUsernameError = Boolean(fieldErrors.username || authError)
-  const hasPasswordError = Boolean(fieldErrors.password || authError)
-
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Sign In"
+      aria-label="Session Expired Sign In"
       data-no-global-intercept="true"
       onKeyDown={(e) => {
         if (e.key === 'Escape') handleClose(e)
@@ -111,149 +127,121 @@ export default function LoginModal() {
         aria-label="Close modal backdrop"
         data-no-global-intercept="true"
         onClick={handleClose}
-        className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-150 cursor-default"
+        className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm cursor-default"
       />
       <div
         data-preserve-bg="true"
         data-no-global-intercept="true"
-        className="relative z-10 w-full max-w-md rounded-2xl overflow-hidden bg-[#12141E] text-white border border-white/10 shadow-2xl transition-all"
-        style={{ boxShadow: '0 25px 60px -12px rgba(0, 0, 0, 0.65)' }}
+        className="relative z-10 w-full max-w-md rounded-2xl overflow-hidden bg-[#12141E] text-white border border-white/15 shadow-2xl"
       >
-        {/* Top-right Close (X) button */}
         <button
           type="button"
           data-no-global-intercept="true"
           onClick={handleClose}
-          className="absolute top-4 right-4 z-10 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+          className="absolute top-4 right-4 z-10 p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
           aria-label="Close"
         >
           <span className="material-symbols-outlined text-xl">close</span>
         </button>
 
-        {/* Unified Dark Header + Centered Larger Logo */}
-        <div className="pt-8 pb-4 px-6 text-center border-b border-white/10">
+        <div className="pt-7 pb-4 px-6 text-center border-b border-white/10">
           <img
             src={logoImg}
             alt="VIRTUAL TUNE"
-            className="h-14 w-auto mx-auto object-contain rounded-xl shadow-md border border-white/10"
+            className="h-12 w-auto mx-auto object-contain rounded-xl border border-white/15"
           />
-          <h2 className="mt-4 text-xl font-extrabold font-['Montserrat'] tracking-tight text-white">
-            Sign In
+          <h2 className="mt-3 text-lg font-extrabold font-['Montserrat'] text-white">
+            Session Expired
           </h2>
-          <p className="mt-1 text-xs text-slate-400">
-            VIRTUAL TUNE B2B Workshop Platform
+          <p className="mt-1 text-xs text-slate-200">
+            {sessionExpiredReason || 'Please sign in again to continue on this page.'}
           </p>
         </div>
 
-        {/* Form Body */}
         <form onSubmit={handleSubmit} noValidate data-no-global-intercept="true" className="p-6 space-y-4">
-          {authError && !fieldErrors.password && (
-            <div className="p-3 rounded-xl text-xs font-medium bg-red-500/15 border border-red-500/40 text-red-300 flex items-center gap-2">
+          {lockoutSeconds > 0 && (
+            <div className="p-3 rounded-[12px] text-xs bg-amber-950/60 border border-amber-400/40 text-amber-200 flex items-center justify-between">
+              <span>Temporarily locked:</span>
+              <span className="font-mono font-bold">{lockoutSeconds}s</span>
+            </div>
+          )}
+
+          {authError && lockoutSeconds === 0 && (
+            <div className="p-3 rounded-[12px] text-xs bg-red-950/60 border border-red-400/40 text-red-200 flex items-center gap-2">
               <span className="material-symbols-outlined text-base shrink-0">error</span>
               <span>{authError}</span>
             </div>
           )}
 
-          {/* Username or Email */}
           <div>
-            <label htmlFor="login-identifier" className="block text-xs font-semibold text-slate-200 mb-1.5 font-['Montserrat']">
-              Username or Email
+            <label htmlFor="modal-login-id" className="block text-xs font-semibold text-slate-100 mb-1.5">
+              Email or Username
             </label>
-            <div className="relative">
-              <span className="material-symbols-outlined absolute left-3 top-2.5 text-slate-400 text-base">
-                person
-              </span>
-              <input
-                id="login-identifier"
-                type="text"
-                value={username}
-                onChange={(e) => {
-                  setUsername(e.target.value)
-                  if (fieldErrors.username || authError) {
-                    setFieldErrors(prev => ({ ...prev, username: null }))
-                    setAuthError(null)
-                  }
-                }}
-                placeholder="e.g. admin_garage or owner@garage.vn"
-                className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-xl bg-[#1B1E2E] text-white placeholder-slate-500 border transition-all focus:outline-none ${
-                  hasUsernameError
-                    ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/30'
-                    : 'border-white/15 focus:border-[#60A5FA] focus:ring-2 focus:ring-[#60A5FA]/30'
-                }`}
-              />
-            </div>
-            {fieldErrors.username && (
-              <p className="mt-1.5 text-[11px] text-red-400 flex items-center gap-1">
-                <span className="material-symbols-outlined text-xs">error</span>
-                <span>{fieldErrors.username}</span>
-              </p>
-            )}
+            <input
+              id="modal-login-id"
+              type="text"
+              value={username}
+              onChange={(e) => {
+                setUsername(e.target.value)
+                setFieldErrors((prev) => ({ ...prev, username: null }))
+                setAuthError(null)
+              }}
+              placeholder="e.g. owner@workshop.vn"
+              className={authInputClass(Boolean(fieldErrors.username || authError))}
+            />
+            <AuthFieldError message={fieldErrors.username} />
           </div>
 
-          {/* Password */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="login-password" className="block text-xs font-semibold text-slate-200 font-['Montserrat']">
+              <label htmlFor="modal-login-pwd" className="block text-xs font-semibold text-slate-100">
                 Password
               </label>
               <button
                 type="button"
                 onClick={() => handleNavigate('/forgot-password')}
-                className="text-[11px] font-semibold text-[#60A5FA] hover:text-[#93C5FD] hover:underline cursor-pointer"
+                className={`text-xs font-semibold cursor-pointer ${
+                  failedAttempts >= 2 ? 'text-amber-300 underline font-bold' : 'text-[#93C5FD] hover:underline'
+                }`}
               >
                 Forgot password?
               </button>
             </div>
             <div className="relative">
-              <span className="material-symbols-outlined absolute left-3 top-2.5 text-slate-400 text-base">
-                lock
-              </span>
               <input
-                id="login-password"
+                id="modal-login-pwd"
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value)
-                  if (fieldErrors.password || authError) {
-                    setFieldErrors(prev => ({ ...prev, password: null }))
-                    setAuthError(null)
-                  }
+                  setFieldErrors((prev) => ({ ...prev, password: null }))
+                  setAuthError(null)
                 }}
-                placeholder="••••••••"
-                className={`w-full pl-9 pr-10 py-2.5 text-sm rounded-xl bg-[#1B1E2E] text-white placeholder-slate-500 border transition-all focus:outline-none ${
-                  hasPasswordError
-                    ? 'border-red-500 focus:border-red-400 focus:ring-2 focus:ring-red-500/30'
-                    : 'border-white/15 focus:border-[#60A5FA] focus:ring-2 focus:ring-[#60A5FA]/30'
-                }`}
+                placeholder="Enter password"
+                className={`${authInputClass(Boolean(fieldErrors.password || authError))} pr-11`}
               />
               <button
                 type="button"
-                onClick={() => setShowPassword(prev => !prev)}
+                onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-2 p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-300 hover:text-white cursor-pointer"
               >
-                <span className="material-symbols-outlined text-base">
+                <span className="material-symbols-outlined text-lg">
                   {showPassword ? 'visibility_off' : 'visibility'}
                 </span>
               </button>
             </div>
-            {fieldErrors.password && (
-              <p className="mt-1.5 text-[11px] text-red-400 flex items-center gap-1">
-                <span className="material-symbols-outlined text-xs">error</span>
-                <span>{fieldErrors.password}</span>
-              </p>
-            )}
+            <AuthFieldError message={fieldErrors.password} />
           </div>
 
-          {/* Remember me & Dev-only Demo Account Picker */}
-          <div className="flex items-center justify-between gap-2 pt-0.5">
-            <label htmlFor="login-remember" className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="modal-remember" className="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
               <input
-                id="login-remember"
+                id="modal-remember"
                 type="checkbox"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="w-4 h-4 rounded border-white/25 bg-[#1B1E2E] text-[#0213B2] focus:ring-[#60A5FA] cursor-pointer"
+                className="w-4 h-4 rounded accent-[#0213B2] cursor-pointer"
               />
               <span>Remember me</span>
             </label>
@@ -261,67 +249,47 @@ export default function LoginModal() {
             {IS_DEV_MODE && (
               <button
                 type="button"
-                onClick={() => setShowDemoAccounts(prev => !prev)}
-                className="text-[11px] font-semibold text-slate-400 hover:text-[#60A5FA] transition-colors cursor-pointer underline-offset-2 hover:underline"
+                onClick={() => setShowDemoAccounts((prev) => !prev)}
+                className="text-xs font-semibold text-[#93C5FD] hover:text-white underline cursor-pointer"
               >
-                {showDemoAccounts ? 'Hide demo accounts' : 'Use demo account'}
+                Use demo account
               </button>
             )}
           </div>
 
-          {/* Demo Account Chips — hidden in production builds */}
           {IS_DEV_MODE && showDemoAccounts && (
-            <div className="p-3 rounded-xl bg-[#1B1E2E] border border-white/10 space-y-2">
-              <p className="text-[11px] text-slate-400">
-                Select a role to auto-fill credentials:
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {DEMO_ACCOUNTS.map((acc) => (
-                  <button
-                    key={acc.username}
-                    type="button"
-                    onClick={() => handlePickDemo(acc)}
-                    className="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/5 hover:bg-[#0213B2] text-slate-200 hover:text-white border border-white/15 hover:border-[#60A5FA] transition-all cursor-pointer"
-                  >
-                    {acc.label}
-                  </button>
-                ))}
-              </div>
+            <div className="flex flex-wrap gap-1.5 p-2.5 rounded-[12px] bg-[#1B1E2E] border border-white/15">
+              {DEMO_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.username}
+                  type="button"
+                  onClick={() => {
+                    setUsername(acc.username)
+                    setPassword(acc.password)
+                    setAuthError(null)
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-[#0213B2] text-xs text-white cursor-pointer"
+                >
+                  {acc.label}
+                </button>
+              ))}
             </div>
           )}
 
-          {/* Full-width Primary Action */}
           <button
             type="submit"
-            disabled={loading}
-            className="w-full py-3 px-4 rounded-xl text-xs font-bold font-['Montserrat'] uppercase tracking-wider text-white bg-[#0213B2] hover:bg-[#0115BC] active:bg-[#06169B] transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#0213B2]/30 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            disabled={loading || lockoutSeconds > 0}
+            className="w-full h-12 rounded-[12px] bg-[#0213B2] hover:bg-[#0115BC] text-white text-sm font-bold font-['Montserrat'] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55"
           >
             {loading ? (
               <>
                 <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                <span>Signing In...</span>
+                <span>Signing in...</span>
               </>
             ) : (
-              <>
-                <span className="material-symbols-outlined text-base">login</span>
-                <span>Sign In</span>
-              </>
+              <span>Continue Session</span>
             )}
           </button>
-
-          {/* Register Garage Link */}
-          <div className="pt-3 border-t border-white/10 text-center">
-            <p className="text-xs text-slate-400">
-              New workshop?{' '}
-              <button
-                type="button"
-                onClick={() => handleNavigate('/register')}
-                className="font-bold text-[#60A5FA] hover:text-[#93C5FD] hover:underline cursor-pointer"
-              >
-                Register Garage (14-Day Free Trial)
-              </button>
-            </p>
-          </div>
         </form>
       </div>
     </div>

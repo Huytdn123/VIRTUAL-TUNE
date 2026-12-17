@@ -1,37 +1,40 @@
 # VIRTUAL TUNE — Đặc tả Luồng Màn Hình Chi Tiết (Screen Flow)
 
-> Căn cứ: `RequirementV2.MD` (SRS v1.1) · Cập nhật đồng bộ với kiến trúc hiện tại trên nhánh `main`.  
+> Căn cứ: `RequirementV2.MD` (SRS v1.2) · Cập nhật đồng bộ với mã nguồn thực tế trên nhánh `main`.  
 > Quy ước trạng thái trong tài liệu: **[Đã có]** (đã chạy thật), **[Một phần / Mock]** (đã có UI hoặc mock, cần nối dữ liệu thật), **[Chưa có]** (cần xây mới).
 
 ---
 
 ## 1. Tổng quan Kiến trúc Điều hướng & Phân quyền (Navigation Overview)
 
-Hệ thống phân chia 5 vai trò: `ADMIN`, `GARAGE_OWNER`, `LEAD_TECHNICIAN`, `STAFF`, `GUEST`.
+Hệ thống phân chia 5 vai trò: `ADMIN`, `GARAGE_OWNER`, `LEAD_TECHNICIAN`, `STAFF` (nhóm `SALES` / `TECHNICIAN`), `GUEST`.
 
 ```mermaid
 flowchart TD
-    Landing["/ Trang chủ"] -->|"SIGN IN"| LoginModal["LoginModal"]
+    Landing["/ Trang chủ"] -->|"Đăng nhập"| Login["/login (LoginModal khi hết phiên)"]
     Landing -->|"Thử 3D"| StudioGuest["/configurator (Demo GUEST)"]
     Landing -->|"Link chia sẻ"| ShareView["/configurator?share=CODE (GUEST chỉ xem)"]
 
-    LoginModal -->|"Quên mật khẩu?"| Forgot["/forgot-password"]
-    Forgot -->|"Link email 1 lần"| Reset["/reset-password?token=..."]
-    Reset -->|"Đặt lại xong"| LoginModal
+    Login -->|"Quên mật khẩu?"| Forgot["/forgot-password"]
+    Forgot -->|"Link email 1 lần (30 phút)"| Reset["/reset-password?token=..."]
+    Reset -->|"Đặt lại xong (hủy phiên cũ)"| Login
 
-    LoginModal -->|"Đăng ký xưởng mới"| Register["/register (Trial 14 ngày Pro)"]
-    Register -->|"Thành công (Auto-login)"| Dashboard["/dashboard?onboarding=1"]
+    Login -->|"Đăng ký xưởng mới"| Register["/register (5 trường + Luật 91/2025/QH15)"]
+    Register -->|"Chưa auto-login"| Verify["/verify-email (24h · Gửi lại 60s)"]
+    Verify -->|"Xác minh xong → Trial 14 ngày Pro"| Dashboard["/dashboard?onboarding=1"]
 
-    LoginModal -->|"ADMIN"| AdminPage["/admin (Quản trị nền tảng)"]
-    LoginModal -->|"GARAGE_OWNER / LEAD_TECHNICIAN"| Dashboard
-    LoginModal -->|"STAFF"| StudioStaff["/configurator (Tư vấn 3D)"]
+    Login -->|"ADMIN"| AdminPage["/admin (Xác minh thủ công ADM-09)"]
+    Login -->|"GARAGE_OWNER / LEAD_TECHNICIAN"| Dashboard
+    Login -->|"STAFF (Tư vấn)"| StudioStaff["/configurator (Tư vấn 3D)"]
+    Login -->|"STAFF (Kỹ thuật)"| MyWOs["/quotation?tab=workorders&mine=1"]
 
     Dashboard --> CRM["/crm (Khách hàng & Lead)"]
     Dashboard --> StudioStaff
     Dashboard --> Quotations["/quotation (Báo giá & Work Order)"]
     Dashboard --> Inventory["/inventory (Kho nội bộ)"]
     Dashboard --> Profile["/profile (Hồ sơ & White-label)"]
-    Dashboard --> Account["/account (Tài khoản & Nhân viên)"]
+    Dashboard --> Account["/account (Hồ sơ, Bảo mật, Nhân sự, Gói)"]
+    Account -->|"Mời nhân viên (7 ngày)"| AcceptInvite["/accept-invite?token=..."]
     StudioStaff --> Quotations
     Shop["/shop (Danh mục)"] --> Cart["/cart (Giỏ soạn báo giá)"] --> Quotations
 ```
@@ -42,44 +45,65 @@ flowchart TD
 
 ---
 
-### Flow 1: Xác thực, Đăng ký Xưởng, Quên mật khẩu & Quản lý Nhân viên (`AUTH-01` → `AUTH-06`)
+### Flow 1: Đăng ký Xưởng, Xác minh Email, Đăng nhập, Quên mật khẩu & Quản lý Nhân viên (`AUTH-01` → `AUTH-09`, `ADM-04`, `ADM-09`)
 
-* **Màn hình liên quan**: `LoginModal`, `/register`, `/forgot-password`, `/reset-password`, `/account?tab=team`
-* **Trạng thái**: **[Đã có]** (`AUTH-01` → `AUTH-05`); **[Chưa có]** (`AUTH-06` — xác minh email)
+* **Màn hình liên quan**: `/login` (`LoginModal` khi hết phiên giữa chừng), `/register`, `/verify-email`, `/forgot-password`, `/reset-password`, `/accept-invite`, `/account` (tab Hồ sơ, Bảo mật, Nhân sự, Gói & Hạn mức), `/admin`
+* **Trạng thái**: **[Đã có]** (`AUTH-01` → `AUTH-09`, `ADM-09`, ngoại lệ chế độ chỉ xem `ADM-04`)
 
+#### 1A. Luồng Đăng ký & Xác minh Email (`AUTH-02`, `AUTH-06`, `ADM-09`)
 ```mermaid
 flowchart LR
-    A["/ hoặc bất kỳ trang nào"] -->|"Bấm SIGN IN / truy cập route bảo vệ"| B["LoginModal"]
-    B -->|"Nhập Username/Email + Mật khẩu"| C{"Xác thực JWT"}
-    C -->|"Sai hoặc bị LOCKED"| D["Báo lỗi inline dưới ô nhập"]
-    C -->|"Đúng & ACTIVE"| E["Lưu token + garage + subscription vào AuthContext"]
-
-    B -->|"Đăng ký xưởng mới"| F["/register (5 trường + PDPD)"]
-    F -->|"onBlur Email/SĐT/Mật khẩu"| G["Validate realtime + GET /api/auth/check-email"]
-    F -->|"Submit hợp lệ"| H["Tạo Garage + Owner + Trial 14 ngày Pro"]
-    H --> I["Auto-login → /dashboard?onboarding=1"]
-
-    B -->|"Quên mật khẩu?"| J["/forgot-password"]
-    J -->|"POST /api/auth/forgot-password"| K["Sinh token SHA-256 (30 phút) + Gửi email"]
-    K --> L["/reset-password?token=..."]
-    L -->|"Đổi mật khẩu mới (1 lần)"| B
+    Reg["/register (5 trường + Luật 91/2025/QH15 & NĐ 356/2025)"] -->|"onBlur Email"| CheckEmail["GET /api/auth/check-email (Rate-limit IP)"]
+    CheckEmail -->|"Email đã xác minh"| DupVerified["Hiện nút Đăng nhập & Quên mật khẩu"]
+    CheckEmail -->|"Email chưa xác minh"| DupUnverified["Không tạo xưởng trùng · Nút Gửi lại link"]
+    Reg -->|"Submit hợp lệ"| CreateOwner["Tạo Garage + Owner (chưa xác minh · chưa tạo Trial)"]
+    CreateOwner --> VerifyScreen["/verify-email (Đếm ngược 60s · Đổi email · Nhắc Spam)"]
+    VerifyScreen -->|"Mở /verify-email?token=... (24h, 1 lần)"| Activate["Ghi email_verified_at + Tạo Trial 14 ngày Pro + Auto-login"]
+    Activate --> Dashboard["/dashboard?onboarding=1"]
+    VerifyScreen -->|"Quá 7 ngày chưa xác minh"| PurgeJob["Job định kỳ xóa tài khoản & giải phóng email"]
+    AdminVerify["ADMIN tại /admin (ADM-09)"] -->|"Xác minh thủ công"| Activate
 ```
 
-#### Luồng thao tác chi tiết
-1. **Đăng nhập (`LoginModal`)**:
-   * Nhập `Username or Email` + `Mật khẩu` (có nút hiện/ẩn mật khẩu), chọn `Remember me` (`localStorage` vs `sessionStorage`).
-   * Nếu hệ thống ở chế độ dev, có nút `Use demo account` tự điền 3 vai trò (`Garage Owner`, `Lead Technician`, `Staff`).
-   * Khi đăng nhập thành công, `AuthContext` nhận `UserDTO` gồm `garage` (logo, màu chủ đạo) và `subscription` (`planCode`, `effectiveStatus`, `daysRemaining`, `readOnly`, cờ tính năng).
-2. **Tự đăng ký xưởng (`/register`)**:
-   * Nhập 5 trường: Tên xưởng, Tên chủ xưởng, Email, Số điện thoại, Mật khẩu (≥ 8 ký tự + thanh đo độ mạnh).
-   * Rời ô (`onBlur`) kiểm tra định dạng email/SĐT/mật khẩu và gọi `GET /api/auth/check-email` kiểm tra trùng email ngay lập tức.
-   * Tick đồng ý Điều khoản & Chính sách bảo vệ dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP) → bấm **Bắt đầu dùng thử 14 ngày** → tạo xưởng + chủ xưởng + gói dùng thử 14 ngày (quyền gói Pro) → vào thẳng `/dashboard?onboarding=1`.
-3. **Quên & Đặt lại mật khẩu (`/forgot-password` → `/reset-password?token=...`)**:
-   * Nhập email → hệ thống luôn trả thông báo chung (không lộ email có tồn tại hay không). Nếu hợp lệ, gửi link dùng một lần hết hạn sau 30 phút (local dev hiển thị thêm hộp Preview link).
-   * Mở link → nhập mật khẩu mới & xác nhận → token bị đánh dấu đã dùng → quay lại `LoginModal`.
-4. **Quản lý nhân viên (`/account?tab=team`)**:
-   * `GARAGE_OWNER`: xem thanh hạn mức gói (`5 / 15 / Không giới hạn`), tạo nhân viên (`STAFF` / `LEAD_TECHNICIAN`), đổi vai trò, khóa/mở khóa (`LOCKED` / `ACTIVE`), xóa tài khoản (nếu chưa có dữ liệu liên quan; nếu đã có giao dịch thì nhắc dùng Khóa). Khi chạm trần gói, nút tạo bị vô hiệu kèm gợi ý nâng cấp.
-   * `ADMIN`: chỉ xem danh sách tài khoản toàn hệ thống.
+#### 1B. Luồng Quên & Đặt lại Mật khẩu (`AUTH-03`, `AUTH-09`)
+```mermaid
+flowchart LR
+    Forgot["/forgot-password"] -->|"POST /api/auth/forgot-password (Rate-limit IP/Email 60s)"| SameResp["Luôn trả thông báo chung (không lộ email)"]
+    SameResp -->|"Nếu tồn tại & ACTIVE"| EmailLink["Token SHA-256 (30 phút, 1 lần) + Email có câu bỏ qua"]
+    EmailLink --> OpenReset["/reset-password?token=..."]
+    OpenReset -->|"GET /validate ngay khi mở link"| CheckToken{"Token hợp lệ?"}
+    CheckToken -->|"Hết hạn / đã dùng"| InvalidView["Hiện thông báo lỗi & link xin lại"]
+    CheckToken -->|"Hợp lệ"| FormReset["Hiện 1 ô Mật khẩu mới (≥ 8 ký tự + độ mạnh)"]
+    FormReset -->|"POST /reset-password"| Revoke["Đánh dấu đã dùng + tăng token_version (đăng xuất mọi phiên)"]
+    Revoke --> LoginPrefill["Chuyển /login (điền sẵn email + banner Đã đổi mật khẩu)"]
+```
+
+#### 1C. Vòng đời Nhân viên, Hạn mức Ghế & Bàn giao (`AUTH-04`, `AUTH-07`, `AUTH-08`, `ADM-04`)
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING: Chủ xưởng mời qua email (7 ngày, SHA-256)
+    PENDING --> ACTIVE: Nhân viên mở /accept-invite tự đặt mật khẩu & xác minh email
+    PENDING --> [*]: Hủy lời mời / hết hạn 7 ngày (giải phóng ghế)
+    ACTIVE --> LOCKED: Khóa (kiểm tra & bàn giao Lead/WO · đăng xuất tức thời)
+    LOCKED --> ACTIVE: Mở khóa (chỉ khi không Read-only & còn ghế trống)
+    ACTIVE --> ARCHIVED: Lưu trữ khi đã có dữ liệu liên quan (kèm bàn giao)
+    LOCKED --> ARCHIVED: Lưu trữ khi đã có dữ liệu liên quan
+    ACTIVE --> [*]: Xóa cứng (chỉ khi chưa có dữ liệu liên quan)
+```
+
+#### Bảng trạng thái triển khai Flow 1 (Cập nhật thực tế)
+| Mã yêu cầu | Mô tả | Trạng thái |
+| :--- | :--- | :--- |
+| `AUTH-01` | Đăng nhập `/login` (JWT, `token_version`, khóa tạm 5 lần sai, điều hướng theo vai trò/nhóm) | **[Đã có]** |
+| `AUTH-02` | Tự đăng ký xưởng (5 trường, Luật 91/2025/QH15, chưa tạo Trial trước khi xác minh) | **[Đã có]** |
+| `AUTH-03` | Quên & đặt lại mật khẩu (token 30 phút, validate trước khi mở form, không lộ email) | **[Đã có]** |
+| `AUTH-04` | Vòng đời nhân viên, tính ghế `ACTIVE + PENDING`, kiểm tra ghế khi mở khóa | **[Đã có]** |
+| `AUTH-05` | Hồ sơ cá nhân & Đổi mật khẩu (bắt buộc mật khẩu cũ) | **[Đã có]** |
+| `AUTH-06` | Xác minh email bắt buộc (24h, cooldown 60s, đổi email, job xóa sau 7 ngày) | **[Đã có]** |
+| `AUTH-07` | Mời nhân viên qua email 7 ngày, tự đặt mật khẩu, gửi lại & hủy lời mời | **[Đã có]** |
+| `AUTH-08` | Bàn giao Lead CRM & Work Order trước khi khóa hoặc lưu trữ nhân viên | **[Đã có]** |
+| `AUTH-09` | Thu hồi toàn bộ phiên JWT (`token_version`) khi đổi/đặt lại mật khẩu hoặc khóa | **[Đã có]** |
+| `ADM-04` (phần Flow 1) | Ngoại lệ chế độ chỉ xem (cho phép khóa, lưu trữ, hủy mời, gửi reset; chặn mời/mở khóa/đổi vai trò) | **[Đã có]** |
+| `ADM-09` | Admin xác minh thủ công email chủ xưởng | **[Đã có]** |
 
 ---
 

@@ -20,16 +20,54 @@ function getStoredUser() {
   }
 }
 
+export function resolveRoleLandingPath(user) {
+  if (!user) return '/login'
+  const role = (user.role || '').toUpperCase()
+  const workGroup = (user.workGroup || '').toUpperCase()
+
+  if (role === 'ADMIN') {
+    return '/admin'
+  }
+  if (role === 'GARAGE_OWNER' || role === 'LEAD_TECHNICIAN') {
+    return '/dashboard'
+  }
+  if (role === 'STAFF') {
+    if (workGroup === 'TECHNICIAN') {
+      return '/quotation?tab=workorders&mine=1'
+    }
+    return '/configurator'
+  }
+  return '/'
+}
+
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(getStoredUser)
   const [token, setToken] = useState(getStoredToken)
-
   const [loginModalOpen, setLoginModalOpen] = useState(false)
+  const [sessionExpiredReason, setSessionExpiredReason] = useState(null)
 
-  const openLoginModal = useCallback(() => setLoginModalOpen(true), [])
-  const closeLoginModal = useCallback(() => setLoginModalOpen(false), [])
+  const clearStoredAuth = useCallback(() => {
+    setCurrentUser(null)
+    setToken(null)
+    localStorage.removeItem('vt_auth_token')
+    localStorage.removeItem('vt_auth_user')
+    sessionStorage.removeItem('vt_auth_token')
+    sessionStorage.removeItem('vt_auth_user')
+  }, [])
 
-  // Verify authentication session with backend on start
+  const openLoginModal = useCallback((reason = null) => {
+    if (typeof reason === 'string') {
+      setSessionExpiredReason(reason)
+    }
+    setLoginModalOpen(true)
+  }, [])
+
+  const closeLoginModal = useCallback(() => {
+    setLoginModalOpen(false)
+    setSessionExpiredReason(null)
+  }, [])
+
+  // Verify authentication session with backend on app start
   useEffect(() => {
     const initAuth = async () => {
       const savedToken = getStoredToken()
@@ -42,55 +80,62 @@ export function AuthProvider({ children }) {
             storage.setItem('vt_auth_user', JSON.stringify(me))
           }
         } catch {
-          // Token expired or invalid
-          setCurrentUser(null)
-          setToken(null)
-          localStorage.removeItem('vt_auth_token')
-          localStorage.removeItem('vt_auth_user')
-          sessionStorage.removeItem('vt_auth_token')
-          sessionStorage.removeItem('vt_auth_user')
+          clearStoredAuth()
         }
       }
     }
     void initAuth()
-  }, [])
+  }, [clearStoredAuth])
 
+  // Open LoginModal ONLY when an active session expires or is revoked mid-use
   useEffect(() => {
-    if (currentUser) {
-      const storage = localStorage.getItem('vt_auth_token') ? localStorage : sessionStorage
-      storage.setItem('vt_auth_user', JSON.stringify(currentUser))
-    } else {
-      localStorage.removeItem('vt_auth_user')
-      sessionStorage.removeItem('vt_auth_user')
+    const handleSessionExpired = (e) => {
+      const msg = e.detail?.message || 'Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.'
+      clearStoredAuth()
+      setSessionExpiredReason(msg)
+      setLoginModalOpen(true)
     }
-  }, [currentUser])
+    window.addEventListener('vt:session-expired', handleSessionExpired)
+    return () => window.removeEventListener('vt:session-expired', handleSessionExpired)
+  }, [clearStoredAuth])
 
-  // Real backend authentication
+  const adoptAuthSession = useCallback((jwtToken, userObj, rememberMe = true) => {
+    if (!jwtToken || !userObj) return
+    const targetStorage = rememberMe ? localStorage : sessionStorage
+    const otherStorage = rememberMe ? sessionStorage : localStorage
+    otherStorage.removeItem('vt_auth_token')
+    otherStorage.removeItem('vt_auth_user')
+
+    setToken(jwtToken)
+    setCurrentUser(userObj)
+    targetStorage.setItem('vt_auth_token', jwtToken)
+    targetStorage.setItem('vt_auth_user', JSON.stringify(userObj))
+    closeLoginModal()
+  }, [closeLoginModal])
+
   const login = useCallback(async (username, password, rememberMe = true) => {
     try {
       const res = await authApi.login(username.trim(), password)
       if (res?.success && res?.token) {
-        const targetStorage = rememberMe ? localStorage : sessionStorage
-        const otherStorage = rememberMe ? sessionStorage : localStorage
-        otherStorage.removeItem('vt_auth_token')
-        otherStorage.removeItem('vt_auth_user')
-
-        setToken(res.token)
-        targetStorage.setItem('vt_auth_token', res.token)
-
         if (rememberMe) {
           localStorage.setItem('vt_remember_username', username.trim())
         } else {
           localStorage.removeItem('vt_remember_username')
         }
 
-        // Fetch /api/auth/me to get the full authenticated UserDTO
+        const targetStorage = rememberMe ? localStorage : sessionStorage
+        const otherStorage = rememberMe ? sessionStorage : localStorage
+        otherStorage.removeItem('vt_auth_token')
+        otherStorage.removeItem('vt_auth_user')
+        targetStorage.setItem('vt_auth_token', res.token)
+        setToken(res.token)
+
         let user = res.user
         try {
           const me = await authApi.getMe()
           if (me) user = me
         } catch {
-          // use user from login response
+          // fallback to login response user
         }
 
         setCurrentUser(user)
@@ -98,56 +143,92 @@ export function AuthProvider({ children }) {
         closeLoginModal()
         return { success: true, user }
       }
-      return { success: false, message: res?.message || 'Invalid username/email or password.' }
+      return {
+        success: false,
+        code: 'INVALID_CREDENTIALS',
+        message: res?.message || 'Email hoặc mật khẩu không đúng'
+      }
     } catch (err) {
-      const errorMsg = err.response?.data?.message || 'Invalid username/email or password.'
-      return { success: false, message: errorMsg }
+      const data = err.response?.data || {}
+      return {
+        success: false,
+        code: data.code || data.error || 'LOGIN_FAILED',
+        message: data.message || 'Email hoặc mật khẩu không đúng',
+        retryAfterSeconds: data.retryAfterSeconds ?? null,
+        failedAttempts: data.failedAttempts ?? null,
+        email: data.email ?? null
+      }
     }
   }, [closeLoginModal])
 
-  // Garage B2B registration + immediate 14-day Pro Trial login
+  // Decision 1D: Garage registration does NOT auto-login; redirects to /verify-email
   const registerGarage = useCallback(async (payload) => {
     try {
       const res = await authApi.registerGarage(payload)
-      if (res?.success && res?.token) {
-        setToken(res.token)
-        localStorage.setItem('vt_auth_token', res.token)
-        setCurrentUser(res.user)
-        localStorage.setItem('vt_auth_user', JSON.stringify(res.user))
-        closeLoginModal()
-        return { success: true, user: res.user, message: res.message }
+      if (res?.success) {
+        return {
+          success: true,
+          requiresVerification: Boolean(res.requiresVerification),
+          email: res.email,
+          garageName: res.garageName,
+          expiresInHours: res.expiresInHours,
+          devVerificationLink: res.devVerificationLink || null,
+          message: res.message
+        }
       }
-      return { success: false, message: res?.message || 'Garage registration failed.' }
+      return { success: false, message: res?.message || 'Đăng ký xưởng không thành công.' }
     } catch (err) {
-      const errorMsg = err.response?.data?.message || 'Garage registration failed. Please check your details.'
-      return { success: false, message: errorMsg }
+      const data = err.response?.data || {}
+      return {
+        success: false,
+        code: data.code || data.error || 'REGISTER_FAILED',
+        email: data.email || payload?.email || null,
+        message: data.message || 'Không thể hoàn tất đăng ký. Vui lòng kiểm tra kết nối và thử lại.'
+      }
     }
-  }, [closeLoginModal])
+  }, [])
 
-  // Logout handler
   const logout = useCallback(async () => {
     try {
       await authApi.logout()
     } catch {
-      // Ignore network error on logout
+      // ignore network error on logout
     }
-    setCurrentUser(null)
-    setToken(null)
-    localStorage.removeItem('vt_auth_token')
-    localStorage.removeItem('vt_auth_user')
-    sessionStorage.removeItem('vt_auth_token')
-    sessionStorage.removeItem('vt_auth_user')
-  }, [])
+    clearStoredAuth()
+  }, [clearStoredAuth])
 
   const updateCurrentUser = useCallback((updatedUser) => {
     if (!updatedUser) return
-    setCurrentUser(updatedUser)
-    localStorage.setItem('vt_auth_user', JSON.stringify(updatedUser))
+    setCurrentUser((prev) => {
+      const merged = { ...(prev || {}), ...updatedUser }
+      const storage = localStorage.getItem('vt_auth_token') ? localStorage : sessionStorage
+      storage.setItem('vt_auth_user', JSON.stringify(merged))
+      return merged
+    })
+  }, [])
+
+  const refreshMe = useCallback(async () => {
+    const savedToken = getStoredToken()
+    if (!savedToken) return null
+    try {
+      const me = await authApi.getMe()
+      if (me) {
+        setCurrentUser(me)
+        const storage = localStorage.getItem('vt_auth_token') ? localStorage : sessionStorage
+        storage.setItem('vt_auth_user', JSON.stringify(me))
+      }
+      return me
+    } catch {
+      return null
+    }
   }, [])
 
   const garage = currentUser?.garage || null
   const subscription = currentUser?.subscription || null
   const role = currentUser?.role || 'GUEST'
+  const status = currentUser?.status || null
+  const workGroup = currentUser?.workGroup || null
+  const emailVerified = Boolean(currentUser?.emailVerified)
   const isAuthenticated = Boolean(currentUser && token)
   const isTrial = subscription?.effectiveStatus === 'TRIAL'
   const trialDaysRemaining = subscription?.daysRemaining ?? 0
@@ -178,6 +259,9 @@ export function AuthProvider({ children }) {
   const contextValue = useMemo(() => ({
     currentUser,
     role,
+    status,
+    workGroup,
+    emailVerified,
     isAuthenticated,
     token,
     garage,
@@ -189,15 +273,22 @@ export function AuthProvider({ children }) {
     hasFeature,
     login,
     registerGarage,
+    adoptAuthSession,
     logout,
     updateCurrentUser,
+    refreshMe,
+    resolveRoleLandingPath,
     loginModalOpen,
+    sessionExpiredReason,
     setLoginModalOpen,
     openLoginModal,
     closeLoginModal
   }), [
     currentUser,
     role,
+    status,
+    workGroup,
+    emailVerified,
     isAuthenticated,
     token,
     garage,
@@ -209,9 +300,12 @@ export function AuthProvider({ children }) {
     hasFeature,
     login,
     registerGarage,
+    adoptAuthSession,
     logout,
     updateCurrentUser,
+    refreshMe,
     loginModalOpen,
+    sessionExpiredReason,
     openLoginModal,
     closeLoginModal
   ])
@@ -224,9 +318,7 @@ export function AuthProvider({ children }) {
 }
 
 export function useAuth() {
-  const context = useContext(AuthContext)
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider')
-  }
-  return context
+  const ctx = useContext(AuthContext)
+  if (!ctx) throw new Error('useAuth must be used within AuthProvider')
+  return ctx
 }

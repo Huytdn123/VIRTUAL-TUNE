@@ -9,4 +9,6 @@ import lombok.Setter;
 @NoArgsConstructor
 public class UpdateUserStatusRequest {
     private String status;
+    private Long handoverRecipientUserId;
+    private Boolean confirmHandover;
 }

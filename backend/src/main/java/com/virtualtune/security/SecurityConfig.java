@@ -131,8 +131,15 @@ public class SecurityConfig {
                                 "/api/auth/logout",
                                 "/api/auth/register-garage",
                                 "/api/auth/check-email",
+                                "/api/auth/verify-email",
+                                "/api/auth/verify-email/**",
+                                "/api/auth/resend-verification",
+                                "/api/auth/change-unverified-email",
                                 "/api/auth/forgot-password",
-                                "/api/auth/reset-password"
+                                "/api/auth/reset-password",
+                                "/api/auth/reset-password/**",
+                                "/api/auth/invitations/validate",
+                                "/api/auth/invitations/accept"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/parts/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/cars/**").permitAll()

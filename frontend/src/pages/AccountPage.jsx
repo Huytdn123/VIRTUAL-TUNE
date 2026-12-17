@@ -1,32 +1,77 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { authApi, userApi, buildApi } from '../services/api'
+import { authApi, userApi, buildApi, adminApi } from '../services/api'
 import ProfileSection from '../components/account/ProfileSection'
 import SecuritySection from '../components/account/SecuritySection'
 import SavedBuildsSection from '../components/account/SavedBuildsSection'
 import TeamManagementSection from '../components/account/TeamManagementSection'
+import PlanLimitsSection from '../components/account/PlanLimitsSection'
+import { getEnglishApiError } from '../utils/authErrorMessages'
 
-/**
- * AccountPage - Customer & Partner Profile, Security & 3D Saved Builds Library
- * Fully integrated with dark/light design system and backend API contracts.
- */
+const ROLE_BADGE_MAP = {
+  GARAGE_OWNER: {
+    bg: 'bg-[#EEF2FF] dark:bg-[#1E293B]',
+    border: 'border-[#0213B2]/30 dark:border-blue-900/40',
+    text: 'text-[#0213B2] dark:text-[#60A5FA]',
+    label: 'Garage Owner (B2B)'
+  },
+  LEAD_TECHNICIAN: {
+    bg: 'bg-emerald-50 dark:bg-emerald-950/40',
+    border: 'border-emerald-300 dark:border-emerald-800',
+    text: 'text-emerald-700 dark:text-emerald-400',
+    label: 'Lead Technician'
+  },
+  STAFF: {
+    bg: 'bg-teal-50 dark:bg-teal-950/40',
+    border: 'border-teal-300 dark:border-teal-800',
+    text: 'text-teal-700 dark:text-teal-400',
+    label: 'Workshop Staff'
+  },
+  ADMIN: {
+    bg: 'bg-purple-50 dark:bg-purple-950/40',
+    border: 'border-purple-300 dark:border-purple-800',
+    text: 'text-purple-700 dark:text-purple-400',
+    label: 'Platform Admin'
+  },
+  GUEST: {
+    bg: 'bg-amber-50 dark:bg-amber-950/40',
+    border: 'border-amber-300 dark:border-amber-800',
+    text: 'text-amber-700 dark:text-amber-400',
+    label: 'Guest Viewer'
+  }
+}
+
 export default function AccountPage() {
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const { currentUser, role, subscription, isReadOnly, updateCurrentUser } = useAuth()
-  const canAccessTeamTab = role === 'GARAGE_OWNER' || role === 'ADMIN'
+  const [searchParams, setSearchParams] = useSearchParams()
+  const {
+    currentUser,
+    role,
+    workGroup,
+    subscription,
+    isReadOnly,
+    updateCurrentUser,
+    logout
+  } = useAuth()
 
-  const [activeTab, setActiveTab] = useState(() => {
+  const isOwner = role === 'GARAGE_OWNER'
+  const isAdmin = role === 'ADMIN'
+  const canAccessTeamTab = isOwner || isAdmin
+  const canAccessPlanTab = isOwner
+
+  const resolveInitialTab = () => {
     const requested = searchParams.get('tab')
-    if (requested === 'team' && (role === 'GARAGE_OWNER' || role === 'ADMIN')) {
-      return 'team'
-    }
-    return 'builds'
-  })
+    if (requested === 'team' && canAccessTeamTab) return 'team'
+    if (requested === 'plan' && canAccessPlanTab) return 'plan'
+    if (requested === 'security') return 'security'
+    if (requested === 'builds') return 'builds'
+    return 'profile'
+  }
+
+  const [activeTab, setActiveTab] = useState(resolveInitialTab)
   const [toast, setToast] = useState(null)
 
-  // Profile Form State
   const [profileForm, setProfileForm] = useState({
     fullName: '',
     phone: '',
@@ -34,52 +79,89 @@ export default function AccountPage() {
   })
   const [profileSaving, setProfileSaving] = useState(false)
 
-  // Security Form State
   const [securityForm, setSecurityForm] = useState({
     currentPassword: '',
     newPassword: '',
     confirmPassword: ''
   })
   const [passwordSaving, setPasswordSaving] = useState(false)
+  const [loggingOutAll, setLoggingOutAll] = useState(false)
 
-  // Saved Builds State
   const [builds, setBuilds] = useState([])
   const [buildsLoading, setBuildsLoading] = useState(true)
   const [renamingCode, setRenamingCode] = useState(null)
   const [renameInput, setRenameInput] = useState('')
 
-  // Team & Staff State (GARAGE_OWNER & ADMIN)
   const [teamUsers, setTeamUsers] = useState([])
   const [teamLoading, setTeamLoading] = useState(false)
+  const [adminGarages, setAdminGarages] = useState([])
+  const [selectedGarageFilter, setSelectedGarageFilter] = useState('')
 
-  const showToast = (message, type = 'success') => {
+  const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type })
-    setTimeout(() => setToast(null), 3500)
+    setTimeout(() => setToast(null), 4000)
+  }, [])
+
+  const selectTab = (tabKey) => {
+    setActiveTab(tabKey)
+    setSearchParams({ tab: tabKey }, { replace: true })
   }
 
-  const loadTeamUsers = useCallback(async () => {
-    if (!canAccessTeamTab) return
-    setTeamLoading(true)
-    try {
-      const list = await authApi.getAllUsers()
-      setTeamUsers(Array.isArray(list) ? list : [])
-    } catch (err) {
-      console.error('Failed to load team users:', err)
-    } finally {
-      setTeamLoading(false)
+  const loadTeamUsers = useCallback(
+    async (garageFilterVal = selectedGarageFilter) => {
+      if (!canAccessTeamTab) return
+      setTeamLoading(true)
+      try {
+        const gId = isAdmin && garageFilterVal ? Number(garageFilterVal) : null
+        const list = await authApi.getAllUsers(gId)
+        setTeamUsers(Array.isArray(list) ? list : [])
+      } catch (err) {
+        showToast(getEnglishApiError(err, 'Failed to load staff list.'), 'error')
+      } finally {
+        setTeamLoading(false)
+      }
+    },
+    [canAccessTeamTab, isAdmin, selectedGarageFilter, showToast]
+  )
+
+  useEffect(() => {
+    if (isAdmin) {
+      adminApi
+        .listGarages()
+        .then((list) => setAdminGarages(Array.isArray(list) ? list : []))
+        .catch(() => setAdminGarages([]))
     }
-  }, [canAccessTeamTab])
+  }, [isAdmin])
 
   useEffect(() => {
     const requested = searchParams.get('tab')
     if (requested === 'team' && canAccessTeamTab) {
       setActiveTab('team')
-    } else if (!canAccessTeamTab && activeTab === 'team') {
+    } else if (requested === 'plan' && canAccessPlanTab) {
+      setActiveTab('plan')
+    } else if (requested === 'security') {
+      setActiveTab('security')
+    } else if (requested === 'builds') {
       setActiveTab('builds')
+    } else if (!canAccessTeamTab && activeTab === 'team') {
+      setActiveTab('profile')
+    } else if (!canAccessPlanTab && activeTab === 'plan') {
+      setActiveTab('profile')
     }
-  }, [searchParams, canAccessTeamTab, activeTab])
+  }, [searchParams, canAccessTeamTab, canAccessPlanTab, activeTab])
 
-  // Load initial profile, builds, and team accounts
+  const loadMyBuilds = useCallback(async () => {
+    setBuildsLoading(true)
+    try {
+      const data = await buildApi.getMyBuilds()
+      setBuilds(Array.isArray(data) ? data : [])
+    } catch {
+      setBuilds([])
+    } finally {
+      setBuildsLoading(false)
+    }
+  }, [])
+
   useEffect(() => {
     if (currentUser) {
       setProfileForm({
@@ -92,29 +174,14 @@ export default function AccountPage() {
         void loadTeamUsers()
       }
     }
-  }, [currentUser, canAccessTeamTab, loadTeamUsers])
+  }, [currentUser, canAccessTeamTab, loadMyBuilds, loadTeamUsers])
 
-  const loadMyBuilds = async () => {
-    setBuildsLoading(true)
-    try {
-      const data = await buildApi.getMyBuilds()
-      setBuilds(Array.isArray(data) ? data : [])
-    } catch (err) {
-      console.error('Failed to load builds:', err)
-      showToast('Could not load saved builds from server', 'error')
-    } finally {
-      setBuildsLoading(false)
-    }
-  }
-
-  // Handle Profile Update
   const handleProfileSubmit = async (e) => {
     e.preventDefault()
     if (!profileForm.fullName.trim()) {
-      showToast('Full name is required', 'error')
+      showToast('Full name is required.', 'error')
       return
     }
-
     setProfileSaving(true)
     try {
       const updated = await userApi.updateProfile({
@@ -123,182 +190,236 @@ export default function AccountPage() {
         avatarUrl: profileForm.avatarUrl.trim()
       })
       updateCurrentUser(updated)
-      showToast('Profile information successfully updated!')
+      showToast('Profile information updated successfully!')
     } catch (err) {
-      const msg = err.response?.data?.message || 'Failed to update profile'
-      showToast(msg, 'error')
+      showToast(getEnglishApiError(err, 'Failed to update profile.'), 'error')
     } finally {
       setProfileSaving(false)
     }
   }
 
-  // Handle Password Change
   const handlePasswordSubmit = async (e) => {
     e.preventDefault()
     if (!securityForm.currentPassword) {
-      showToast('Please enter your current password', 'error')
+      showToast('Please enter your current password.', 'error')
       return
     }
-    if (securityForm.newPassword.length < 6) {
-      showToast('New password must be at least 6 characters', 'error')
-      return
-    }
-    if (securityForm.newPassword !== securityForm.confirmPassword) {
-      showToast('New passwords do not match', 'error')
+    if (!securityForm.newPassword || securityForm.newPassword.length < 8) {
+      showToast('New password must be at least 8 characters.', 'error')
       return
     }
 
     setPasswordSaving(true)
     try {
+      const emailToPrefill = currentUser?.email || ''
       await userApi.changePassword({
         currentPassword: securityForm.currentPassword,
         newPassword: securityForm.newPassword,
-        confirmPassword: securityForm.confirmPassword
+        confirmPassword: securityForm.newPassword
       })
-      showToast('Security credentials updated successfully!')
       setSecurityForm({ currentPassword: '', newPassword: '', confirmPassword: '' })
+      await logout()
+      const q = new URLSearchParams({ reset: '1' })
+      if (emailToPrefill) q.set('email', emailToPrefill)
+      void navigate(`/login?${q.toString()}`, {
+        replace: true,
+        state: { email: emailToPrefill, passwordChanged: true }
+      })
     } catch (err) {
-      const msg = err.response?.data?.message || 'Incorrect password or update failed'
-      showToast(msg, 'error')
+      showToast(getEnglishApiError(err, 'Current password is incorrect.'), 'error')
     } finally {
       setPasswordSaving(false)
     }
   }
 
-  // Handle Build Deletion
-  const handleDeleteBuild = async (shareCode, buildName) => {
-    if (!window.confirm(`Are you sure you want to permanently delete "${buildName}" (${shareCode})?`)) {
-      return
-    }
-
+  const handleLogoutAllDevices = async () => {
+    if (loggingOutAll) return
+    setLoggingOutAll(true)
     try {
-      await buildApi.delete(shareCode)
-      setBuilds(prev => prev.filter(b => b.shareCode !== shareCode))
-      showToast(`Build ${shareCode} permanently removed`)
+      const emailToPrefill = currentUser?.email || ''
+      await userApi.logoutAllDevices()
+      await logout()
+      const q = new URLSearchParams()
+      if (emailToPrefill) q.set('email', emailToPrefill)
+      void navigate(`/login${q.toString() ? `?${q.toString()}` : ''}`, { replace: true })
     } catch (err) {
-      const msg = err.response?.data?.message || 'Failed to delete build. Ownership required.'
-      showToast(msg, 'error')
+      showToast(getEnglishApiError(err, 'Could not sign out other devices.'), 'error')
+    } finally {
+      setLoggingOutAll(false)
     }
   }
 
-  // Handle Build Rename
+  const handleInviteStaff = async (payload) => {
+    try {
+      const res = await authApi.inviteStaff(payload)
+      if (res?.user) {
+        setTeamUsers((prev) => [...prev, res.user])
+      } else {
+        await loadTeamUsers()
+      }
+      showToast(`Invitation sent to ${payload.email} (valid for 7 days).`)
+      return res
+    } catch (err) {
+      showToast(getEnglishApiError(err, 'Failed to send staff invitation.'), 'error')
+      return { success: false }
+    }
+  }
+
+  const handleResendInvite = async (invitationOrUserId) => {
+    try {
+      const res = await authApi.resendInvitation(invitationOrUserId, window.location.origin)
+      if (res?.user) {
+        setTeamUsers((prev) => prev.map((u) => (u.id === res.user.id ? res.user : u)))
+      }
+      showToast('Resent a fresh invitation link (previous link invalidated).')
+      return res
+    } catch (err) {
+      showToast(getEnglishApiError(err, 'Failed to resend invitation.'), 'error')
+      return null
+    }
+  }
+
+  const handleCancelInvite = (invitationOrUserId, fullName) => {
+    void authApi
+      .cancelInvitation(invitationOrUserId)
+      .then(() => {
+        showToast(`Cancelled invitation for "${fullName}".`)
+        void loadTeamUsers()
+      })
+      .catch((err) => {
+        showToast(getEnglishApiError(err, 'Failed to cancel invitation.'), 'error')
+      })
+  }
+
+  const handleUpdateStaffRole = (userId, nextRole, nextWorkGroup) => {
+    void authApi
+      .updateUserRole(userId, nextRole, nextWorkGroup)
+      .then((updated) => {
+        setTeamUsers((prev) => prev.map((u) => (u.id === userId ? updated : u)))
+        showToast(`Updated role/work group for ${updated.fullName}.`)
+      })
+      .catch((err) => {
+        showToast(getEnglishApiError(err, 'Failed to update staff role.'), 'error')
+      })
+  }
+
+  const handleLockStaffWithHandover = async (userId, handoverPayload) => {
+    try {
+      const updated = await authApi.updateUserStatus(userId, 'LOCKED', handoverPayload)
+      setTeamUsers((prev) => prev.map((u) => (u.id === userId ? updated : u)))
+      showToast(`Locked ${updated.fullName} and revoked all active sessions.`)
+    } catch (err) {
+      showToast(getEnglishApiError(err, 'Failed to lock staff account.'), 'error')
+    }
+  }
+
+  const handleUnlockStaff = (userId) => {
+    void authApi
+      .updateUserStatus(userId, 'ACTIVE')
+      .then((updated) => {
+        setTeamUsers((prev) => prev.map((u) => (u.id === userId ? updated : u)))
+        showToast(`Unlocked account ${updated.fullName}.`)
+      })
+      .catch((err) => {
+        showToast(getEnglishApiError(err, 'Failed to unlock staff account.'), 'error')
+      })
+  }
+
+  const handleRemoveOrArchiveStaff = async (userId, handoverPayload) => {
+    try {
+      const res = await authApi.deleteOrArchiveUser(userId, handoverPayload)
+      if (res?.action === 'ARCHIVED' && res?.user) {
+        setTeamUsers((prev) => prev.map((u) => (u.id === userId ? res.user : u)))
+        showToast('Staff member has related records and was archived (ARCHIVED).')
+      } else {
+        setTeamUsers((prev) => prev.filter((u) => u.id !== userId))
+        showToast('Staff account permanently deleted.')
+      }
+    } catch (err) {
+      showToast(getEnglishApiError(err, 'Failed to delete/archive staff account.'), 'error')
+    }
+  }
+
+  const handleSendResetLink = async (userId, email) => {
+    try {
+      const res = await authApi.sendStaffResetLink(userId, window.location.origin)
+      showToast(`Password reset link sent to ${email}.`)
+      return res
+    } catch (err) {
+      showToast(getEnglishApiError(err, 'Failed to send password reset link.'), 'error')
+      return null
+    }
+  }
+
+  const handleAdminManualVerify = (userId) => {
+    void adminApi
+      .verifyUserEmailManually(userId)
+      .then((updated) => {
+        setTeamUsers((prev) => prev.map((u) => (u.id === userId ? updated : u)))
+        showToast(`Manually verified ${updated.fullName} and started 14-day trial!`)
+      })
+      .catch((err) => {
+        showToast(getEnglishApiError(err, 'Manual verification failed.'), 'error')
+      })
+  }
+
+  const handleDeleteBuild = async (shareCode, buildName) => {
+    if (!window.confirm(`Permanently delete "${buildName}" (${shareCode})?`)) return
+    try {
+      await buildApi.delete(shareCode)
+      setBuilds((prev) => prev.filter((b) => b.shareCode !== shareCode))
+      showToast(`Build ${shareCode} removed.`)
+    } catch (err) {
+      showToast(getEnglishApiError(err, 'Failed to delete build.'), 'error')
+    }
+  }
+
   const handleStartRename = (build) => {
     setRenamingCode(build.shareCode)
     setRenameInput(build.buildName || '')
   }
 
   const handleSaveRename = async (shareCode) => {
-    if (!renameInput.trim()) {
-      showToast('Build name cannot be empty', 'error')
-      return
-    }
-
+    if (!renameInput.trim()) return
     try {
       const updated = await buildApi.rename(shareCode, renameInput.trim())
-      setBuilds(prev => prev.map(b => b.shareCode === shareCode ? { ...b, buildName: updated.buildName } : b))
+      setBuilds((prev) =>
+        prev.map((b) => (b.shareCode === shareCode ? { ...b, buildName: updated.buildName } : b))
+      )
       setRenamingCode(null)
-      showToast(`Renamed to "${updated.buildName}"`)
+      showToast(`Renamed to "${updated.buildName}".`)
     } catch (err) {
-      const msg = err.response?.data?.message || 'Failed to rename build'
-      showToast(msg, 'error')
+      showToast(getEnglishApiError(err, 'Failed to rename build.'), 'error')
     }
   }
 
-  // Handle Build Fork
   const handleForkBuild = async (shareCode) => {
     try {
       const forked = await buildApi.fork(shareCode)
-      setBuilds(prev => [forked, ...prev])
-      showToast(`Duplicated into new build: ${forked.shareCode}`)
+      setBuilds((prev) => [forked, ...prev])
+      showToast(`Duplicated into build ${forked.shareCode}.`)
     } catch (err) {
-      const msg = err.response?.data?.message || 'Failed to duplicate build'
-      showToast(msg, 'error')
+      showToast(getEnglishApiError(err, 'Failed to duplicate build.'), 'error')
     }
   }
 
-  // Handle Share Link Copy
   const handleCopyShare = (shareCode) => {
     const url = `${window.location.origin}/configurator?share=${shareCode}`
     void navigator.clipboard.writeText(url)
-    showToast(`Share link copied to clipboard! (${shareCode})`)
+    showToast(`Share link copied (${shareCode}).`)
   }
 
-  // Team & Staff Handlers (AUTH-04)
-  const handleCreateStaff = async (payload) => {
-    try {
-      const created = await authApi.createUser(payload)
-      setTeamUsers(prev => [...prev, created])
-      showToast(`Staff account "${created.fullName}" (@${created.username}) created!`)
-      return true
-    } catch (err) {
-      const msg = err.response?.data?.message || 'Failed to create staff account.'
-      showToast(msg, 'error')
-      return false
-    }
-  }
-
-  const handleUpdateStaffRole = (userId, newRole) => {
-    void authApi.updateUserRole(userId, newRole)
-      .then((updated) => {
-        setTeamUsers(prev => prev.map(u => (u.id === userId ? updated : u)))
-        showToast(`Updated ${updated.fullName}'s role to ${updated.role}!`)
-      })
-      .catch((err) => {
-        showToast(err.response?.data?.message || 'Failed to update staff role.', 'error')
-      })
-  }
-
-  const handleToggleStaffStatus = (userId, nextStatus) => {
-    void authApi.updateUserStatus(userId, nextStatus)
-      .then((updated) => {
-        setTeamUsers(prev => prev.map(u => (u.id === userId ? updated : u)))
-        showToast(
-          updated.status === 'ACTIVE'
-            ? `Unlocked account ${updated.fullName}!`
-            : `Locked account ${updated.fullName}!`
-        )
-      })
-      .catch((err) => {
-        showToast(err.response?.data?.message || 'Failed to change account status.', 'error')
-      })
-  }
-
-  const handleDeleteStaff = (userId, fullName) => {
-    if (!window.confirm(`Are you sure you want to permanently delete staff account "${fullName}"?`)) {
-      return
-    }
-    void authApi.deleteUser(userId)
-      .then(() => {
-        setTeamUsers(prev => prev.filter(u => u.id !== userId))
-        showToast(`Deleted staff account "${fullName}".`)
-      })
-      .catch((err) => {
-        showToast(err.response?.data?.message || 'Failed to delete staff account.', 'error')
-      })
-  }
-
-  // Role Color Matrix
-  const roleBadgeColors = {
-    GARAGE_OWNER: { bg: 'bg-[#EEF2FF] dark:bg-[#1E293B]', border: 'border-[#0213B2]/30 dark:border-blue-900/40', text: 'text-[#0213B2] dark:text-[#60A5FA]', label: 'Garage Owner (B2B)' },
-    LEAD_TECHNICIAN: { bg: 'bg-emerald-50 dark:bg-emerald-950/40', border: 'border-emerald-300 dark:border-emerald-800', text: 'text-emerald-700 dark:text-emerald-400', label: 'Master Technician' },
-    STAFF: { bg: 'bg-teal-50 dark:bg-teal-950/40', border: 'border-teal-300 dark:border-teal-800', text: 'text-teal-700 dark:text-teal-400', label: 'Sales & Tech Staff' },
-    GUEST: { bg: 'bg-amber-50 dark:bg-amber-950/40', border: 'border-amber-300 dark:border-amber-800', text: 'text-amber-700 dark:text-amber-400', label: 'Guest Viewer' },
-    ADMIN: { bg: 'bg-purple-50 dark:bg-purple-950/40', border: 'border-purple-300 dark:border-purple-800', text: 'text-purple-700 dark:text-purple-400', label: 'System Administrator' }
-  }
-
-  const currentBadge = roleBadgeColors[role] || roleBadgeColors.GUEST
+  const currentBadge = ROLE_BADGE_MAP[role] || ROLE_BADGE_MAP.GUEST
+  const workGroupLabel =
+    workGroup === 'SALES' ? ' · Sales Group' : workGroup === 'TECHNICIAN' ? ' · Technician Group' : ''
 
   return (
     <div className="min-h-screen py-8 px-4 sm:px-6 lg:px-8 bg-[#F3F5FA] dark:bg-[#0B0C10] text-[#111827] dark:text-[#F8FAFC] transition-colors duration-200">
-      {/* Toast Feedback */}
       {toast && (
-        <div 
-          className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 animate-in fade-in"
-          style={{
-            backgroundColor: toast.type === 'error' ? '#DC2626' : '#0213B2',
-            border: '1px solid rgba(255,255,255,0.2)',
-            color: '#FFFFFF'
-          }}
+        <div
+          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-white border border-white/20 ${
+            toast.type === 'error' ? 'bg-red-600' : 'bg-[#0213B2]'
+          }`}
         >
           <span className="material-symbols-outlined text-base">
             {toast.type === 'error' ? 'error' : 'check_circle'}
@@ -308,156 +429,145 @@ export default function AccountPage() {
       )}
 
       <div className="max-w-6xl mx-auto space-y-6">
-        {/* User Hero Header Card */}
-        <div 
-          className="rounded-2xl p-6 sm:p-8 relative overflow-hidden bg-white dark:bg-[#14151D] border border-slate-200 dark:border-[#282A3A] shadow-sm"
-          data-preserve-white="true"
+        <div
+          className="rounded-2xl p-6 sm:p-8 bg-white dark:bg-[#14151D] border border-slate-200 dark:border-[#282A3A] shadow-sm"
         >
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
-            {/* Avatar Preview */}
-            <div className="relative group">
-              <div 
-                className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden flex items-center justify-center font-bold text-3xl shadow-md border-2 bg-gradient-to-br from-[#0213B2] to-[#0A26D9] text-white border-slate-200 dark:border-[#282A3A]"
-              >
+            <div className="relative">
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden flex items-center justify-center font-bold text-2xl shadow-md border-2 bg-gradient-to-br from-[#0213B2] to-[#0A26D9] text-white border-slate-200 dark:border-[#282A3A]">
                 {currentUser?.avatar || profileForm.avatarUrl ? (
-                  <img 
-                    src={profileForm.avatarUrl || currentUser?.avatar} 
-                    alt={currentUser?.fullName || 'User'} 
+                  <img
+                    src={profileForm.avatarUrl || currentUser?.avatar}
+                    alt={currentUser?.fullName || 'Avatar'}
                     className="w-full h-full object-cover"
-                    onError={(e) => { e.target.style.display = 'none' }}
+                    onError={(e) => {
+                      e.target.style.display = 'none'
+                    }}
                   />
                 ) : (
-                  <span>{currentUser?.fullName?.charAt(0) || 'U'}</span>
+                  <span>{currentUser?.fullName?.charAt(0) || 'V'}</span>
                 )}
-              </div>
-              <div 
-                className={`absolute -bottom-2 -right-2 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase shadow-sm border ${currentBadge.bg} ${currentBadge.border} ${currentBadge.text}`}
-              >
-                {role}
               </div>
             </div>
 
-            {/* User Meta */}
             <div className="flex-1 text-center sm:text-left space-y-2">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-[#111827] dark:text-[#F8FAFC] tracking-tight">
+                  <h1 className="text-2xl font-extrabold font-['Montserrat'] text-[#111827] dark:text-[#F8FAFC]">
                     {currentUser?.fullName || currentUser?.username}
                   </h1>
-                  <p className="text-sm text-[#64748B] dark:text-[#94A3B8] font-mono">
+                  <p className="text-xs sm:text-sm text-[#475569] dark:text-[#CBD5E1]">
                     @{currentUser?.username} • {currentUser?.email}
                   </p>
                 </div>
 
-                {/* Role & Access Badge */}
-                <div 
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono font-bold tracking-wider uppercase self-center sm:self-start border ${currentBadge.bg} ${currentBadge.border} ${currentBadge.text}`}
+                <div
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold self-center sm:self-start border ${currentBadge.bg} ${currentBadge.border} ${currentBadge.text}`}
                 >
                   <span className="material-symbols-outlined text-sm">verified_user</span>
-                  <span>{currentBadge.label}</span>
+                  <span>
+                    {currentBadge.label}
+                    {workGroupLabel}
+                  </span>
                 </div>
               </div>
 
               {currentUser?.garageName && (
-                <div className="inline-flex items-center gap-1.5 text-xs text-[#64748B] dark:text-[#94A3B8] pt-1">
-                  <span className="material-symbols-outlined text-sm text-[#0213B2] dark:text-[#60A5FA]">domain</span>
-                  <span>Affiliated Workshop: <strong className="text-[#111827] dark:text-[#F8FAFC]">{currentUser.garageName}</strong></span>
+                <div className="inline-flex items-center gap-1.5 text-xs text-[#475569] dark:text-[#CBD5E1]">
+                  <span className="material-symbols-outlined text-sm text-[#0213B2] dark:text-[#60A5FA]">
+                    domain
+                  </span>
+                  <span>
+                    Workshop:{' '}
+                    <strong className="text-[#111827] dark:text-[#F8FAFC]">
+                      {currentUser.garageName}
+                    </strong>
+                  </span>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Navigation Tabs */}
-          <div className="flex items-center gap-2 mt-8 border-t border-slate-100 dark:border-[#282A3A] pt-4 overflow-x-auto">
+          <div className="flex items-center gap-2 mt-6 border-t border-slate-100 dark:border-[#282A3A] pt-4 overflow-x-auto">
             <button
-              onClick={() => setActiveTab('builds')}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer ${
-                activeTab === 'builds'
-                  ? 'bg-[#0213B2] text-white shadow-md shadow-[#0213B2]/20'
-                  : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0213B2] dark:hover:text-white hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
-              }`}
-            >
-              <span className="material-symbols-outlined text-sm">directions_car</span>
-              <span>My Saved Builds</span>
-              <span 
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                  activeTab === 'builds'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-slate-100 dark:bg-[#1E293B] text-[#64748B] dark:text-[#94A3B8]'
-                }`}
-              >
-                {builds.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('profile')}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer ${
+              type="button"
+              onClick={() => selectTab('profile')}
+              className={`flex items-center gap-2 h-11 px-4 rounded-[12px] text-xs font-bold transition-all shrink-0 cursor-pointer ${
                 activeTab === 'profile'
-                  ? 'bg-[#0213B2] text-white shadow-md shadow-[#0213B2]/20'
-                  : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0213B2] dark:hover:text-white hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
+                  ? 'bg-[#0213B2] text-white shadow-md'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E293B]'
               }`}
             >
-              <span className="material-symbols-outlined text-sm">person</span>
-              <span>Profile Information</span>
+              <span className="material-symbols-outlined text-base">person</span>
+              <span>Personal Profile</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setActiveTab('security')}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer ${
+              onClick={() => selectTab('security')}
+              className={`flex items-center gap-2 h-11 px-4 rounded-[12px] text-xs font-bold transition-all shrink-0 cursor-pointer ${
                 activeTab === 'security'
-                  ? 'bg-[#0213B2] text-white shadow-md shadow-[#0213B2]/20'
-                  : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0213B2] dark:hover:text-white hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
+                  ? 'bg-[#0213B2] text-white shadow-md'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E293B]'
               }`}
             >
-              <span className="material-symbols-outlined text-sm">lock</span>
-              <span>Security & Password</span>
+              <span className="material-symbols-outlined text-base">lock</span>
+              <span>Security</span>
             </button>
 
             {canAccessTeamTab && (
               <button
                 type="button"
-                onClick={() => setActiveTab('team')}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer ${
+                onClick={() => selectTab('team')}
+                className={`flex items-center gap-2 h-11 px-4 rounded-[12px] text-xs font-bold transition-all shrink-0 cursor-pointer ${
                   activeTab === 'team'
-                    ? 'bg-[#0213B2] text-white shadow-md shadow-[#0213B2]/20'
-                    : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0213B2] dark:hover:text-white hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
+                    ? 'bg-[#0213B2] text-white shadow-md'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E293B]'
                 }`}
               >
-                <span className="material-symbols-outlined text-sm">group</span>
-                <span>Team & Staff</span>
+                <span className="material-symbols-outlined text-base">group</span>
+                <span>Staff</span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                     activeTab === 'team'
                       ? 'bg-white/20 text-white'
-                      : 'bg-slate-100 dark:bg-[#1E293B] text-[#64748B] dark:text-[#94A3B8]'
+                      : 'bg-slate-100 dark:bg-[#1E293B] text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   {teamUsers.length}
                 </span>
               </button>
             )}
+
+            {canAccessPlanTab && (
+              <button
+                type="button"
+                onClick={() => selectTab('plan')}
+                className={`flex items-center gap-2 h-11 px-4 rounded-[12px] text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                  activeTab === 'plan'
+                    ? 'bg-[#0213B2] text-white shadow-md'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E293B]'
+                }`}
+              >
+                <span className="material-symbols-outlined text-base">workspace_premium</span>
+                <span>Plan &amp; Limits</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => selectTab('builds')}
+              className={`flex items-center gap-2 h-11 px-4 rounded-[12px] text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                activeTab === 'builds'
+                  ? 'bg-[#0213B2] text-white shadow-md'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E293B]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-base">directions_car</span>
+              <span>Saved Builds ({builds.length})</span>
+            </button>
           </div>
         </div>
-
-        {/* TAB CONTENTS */}
-        {activeTab === 'builds' && (
-          <SavedBuildsSection
-            builds={builds}
-            buildsLoading={buildsLoading}
-            renamingCode={renamingCode}
-            renameInput={renameInput}
-            setRenameInput={setRenameInput}
-            setRenamingCode={setRenamingCode}
-            handleSaveRename={handleSaveRename}
-            handleStartRename={handleStartRename}
-            handleDeleteBuild={handleDeleteBuild}
-            handleForkBuild={handleForkBuild}
-            handleCopyShare={handleCopyShare}
-            navigate={navigate}
-          />
-        )}
 
         {activeTab === 'profile' && (
           <ProfileSection
@@ -475,6 +585,8 @@ export default function AccountPage() {
             setSecurityForm={setSecurityForm}
             handlePasswordSubmit={handlePasswordSubmit}
             passwordSaving={passwordSaving}
+            onLogoutAllDevices={() => void handleLogoutAllDevices()}
+            loggingOutAll={loggingOutAll}
           />
         )}
 
@@ -486,10 +598,47 @@ export default function AccountPage() {
             role={role}
             subscription={subscription}
             isReadOnly={isReadOnly}
-            onCreateStaff={handleCreateStaff}
+            adminGarages={adminGarages}
+            selectedGarageFilter={selectedGarageFilter}
+            onChangeGarageFilter={(val) => {
+              setSelectedGarageFilter(val)
+              void loadTeamUsers(val)
+            }}
+            onInviteStaff={handleInviteStaff}
+            onResendInvite={handleResendInvite}
+            onCancelInvite={handleCancelInvite}
             onUpdateStaffRole={handleUpdateStaffRole}
-            onToggleStaffStatus={handleToggleStaffStatus}
-            onDeleteStaff={handleDeleteStaff}
+            onLockStaffWithHandover={handleLockStaffWithHandover}
+            onUnlockStaff={handleUnlockStaff}
+            onRemoveOrArchiveStaff={handleRemoveOrArchiveStaff}
+            onSendResetLink={handleSendResetLink}
+            onAdminManualVerify={handleAdminManualVerify}
+            onOpenPlanTab={() => selectTab('plan')}
+          />
+        )}
+
+        {activeTab === 'plan' && canAccessPlanTab && (
+          <PlanLimitsSection
+            subscription={subscription}
+            teamUsers={teamUsers}
+            onShowToast={showToast}
+          />
+        )}
+
+        {activeTab === 'builds' && (
+          <SavedBuildsSection
+            builds={builds}
+            buildsLoading={buildsLoading}
+            renamingCode={renamingCode}
+            renameInput={renameInput}
+            setRenameInput={setRenameInput}
+            setRenamingCode={setRenamingCode}
+            handleSaveRename={handleSaveRename}
+            handleStartRename={handleStartRename}
+            handleDeleteBuild={handleDeleteBuild}
+            handleForkBuild={handleForkBuild}
+            handleCopyShare={handleCopyShare}
+            navigate={navigate}
           />
         )}
       </div>

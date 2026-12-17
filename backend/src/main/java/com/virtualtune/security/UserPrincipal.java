@@ -30,6 +30,12 @@ public class UserPrincipal implements UserDetails {
     private final Integer garageId;
     @Getter
     private final String garageName;
+    @Getter
+    private final String workGroup;
+    @Getter
+    private final String status;
+    @Getter
+    private final int tokenVersion;
     private final boolean accountNonLocked;
     private final boolean enabled;
     private final ArrayList<GrantedAuthority> authorities;
@@ -43,8 +49,12 @@ public class UserPrincipal implements UserDetails {
         this.role = user.getRole() != null ? user.getRole().getRoleCode() : "GUEST";
         this.garageId = user.getGarage() != null ? user.getGarage().getGarageId() : null;
         this.garageName = user.getGarage() != null ? user.getGarage().getGarageName() : null;
-        this.accountNonLocked = !"LOCKED".equalsIgnoreCase(user.getStatus());
-        this.enabled = user.getStatus() == null || "ACTIVE".equalsIgnoreCase(user.getStatus());
+        this.workGroup = user.getWorkGroup();
+        this.status = user.getStatus();
+        this.tokenVersion = user.getTokenVersion() != null ? user.getTokenVersion() : 0;
+        this.accountNonLocked = !"LOCKED".equalsIgnoreCase(user.getStatus())
+                && !"ARCHIVED".equalsIgnoreCase(user.getStatus());
+        this.enabled = "ACTIVE".equalsIgnoreCase(user.getStatus()) && user.isEmailVerified();
         this.authorities = authorities;
     }
 
