@@ -19,6 +19,7 @@ import KnowledgeHubPage from './pages/KnowledgeHubPage'
 import PartsCartCheckoutPage from './pages/PartsCartCheckoutPage'
 import PartsStorePage from './pages/PartsStorePage'
 import AccountPage from './pages/AccountPage'
+import AdminPage from './pages/AdminPage'
 
 // Replaces the old /login page — just opens the LoginModal overlay on the home screen
 function LoginRedirect() {
@@ -62,7 +63,8 @@ function isGlobalInterceptIgnored(target, pathname, clickable) {
     pathname.startsWith('/cars') ||
     pathname.startsWith('/quotation') ||
     pathname.startsWith('/inventory') ||
-    pathname.startsWith('/account')
+    pathname.startsWith('/account') ||
+    pathname.startsWith('/admin')
   ) {
     return true
   }
@@ -233,6 +235,14 @@ function InteractiveAppWrapper() {
                   <AccountPage />
                 </ProtectedRoute>
               } 
+            />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminPage />
+                </ProtectedRoute>
+              }
             />
 
             {/* Legacy & Shortcut Aliases */}

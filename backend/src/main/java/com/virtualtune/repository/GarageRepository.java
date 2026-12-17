@@ -9,4 +9,5 @@ import java.util.Optional;
 @Repository
 public interface GarageRepository extends JpaRepository<Garage, Integer> {
     Optional<Garage> findByGarageCode(String garageCode);
+    boolean existsByGarageCodeIgnoreCase(String garageCode);
 }

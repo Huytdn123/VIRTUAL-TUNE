@@ -19,6 +19,8 @@ GO
 -- =========================================================================
 -- 2. DROP EXISTING TABLES (Reverse Dependency Order)
 -- =========================================================================
+IF OBJECT_ID('dbo.audit_logs',       'U') IS NOT NULL DROP TABLE dbo.audit_logs;
+IF OBJECT_ID('dbo.subscriptions',    'U') IS NOT NULL DROP TABLE dbo.subscriptions;
 IF OBJECT_ID('dbo.warranties',       'U') IS NOT NULL DROP TABLE dbo.warranties;
 IF OBJECT_ID('dbo.work_orders',      'U') IS NOT NULL DROP TABLE dbo.work_orders;
 IF OBJECT_ID('dbo.quotation_items',  'U') IS NOT NULL DROP TABLE dbo.quotation_items;
@@ -31,11 +33,32 @@ IF OBJECT_ID('dbo.permissions',      'U') IS NOT NULL DROP TABLE dbo.permissions
 IF OBJECT_ID('dbo.users',            'U') IS NOT NULL DROP TABLE dbo.users;
 IF OBJECT_ID('dbo.roles',            'U') IS NOT NULL DROP TABLE dbo.roles;
 IF OBJECT_ID('dbo.garages',          'U') IS NOT NULL DROP TABLE dbo.garages;
+IF OBJECT_ID('dbo.plans',            'U') IS NOT NULL DROP TABLE dbo.plans;
 GO
 
 -- =========================================================================
 -- 3. SCHEMA DEFINITION (100% Aligned with Backend Spring Boot JPA Entities)
 -- =========================================================================
+
+-- 3.0 Plans (SaaS Subscription Tiers: Starter, Pro, Business)
+CREATE TABLE dbo.plans (
+    plan_id              INT           IDENTITY(1,1) PRIMARY KEY,
+    code                 VARCHAR(30)   UNIQUE NOT NULL,
+    name                 NVARCHAR(80)  NOT NULL,
+    monthly_price_vnd    BIGINT        NOT NULL,
+    annual_price_vnd     BIGINT        NOT NULL,
+    max_users            INT           NULL,
+    max_bays             INT           NULL,
+    max_builds           INT           NULL,
+    crm_level            VARCHAR(20)   NOT NULL DEFAULT 'BASIC',
+    white_label_logo     BIT           NOT NULL DEFAULT 1,
+    white_label_color    BIT           NOT NULL DEFAULT 0,
+    hide_platform_brand  BIT           NOT NULL DEFAULT 0,
+    export_image         BIT           NOT NULL DEFAULT 1,
+    export_video_360     BIT           NOT NULL DEFAULT 0,
+    active               BIT           NOT NULL DEFAULT 1,
+    created_at           DATETIME2     DEFAULT SYSUTCDATETIME()
+);
 
 -- 3.1 Garages
 CREATE TABLE dbo.garages (
@@ -52,7 +75,27 @@ CREATE TABLE dbo.garages (
     fitment_accuracy_rate DECIMAL(5,2)  DEFAULT 99.98,
     rating                DECIMAL(3,2)  DEFAULT 4.95,
     status                VARCHAR(20)   DEFAULT 'ACTIVE',
+    display_name          NVARCHAR(150),
+    logo_url              NVARCHAR(500),
+    primary_color         VARCHAR(20)   DEFAULT '#0213B2',
+    referral_code         VARCHAR(30),
     created_at            DATETIME2     DEFAULT SYSUTCDATETIME()
+);
+CREATE UNIQUE INDEX UX_garages_referral_code ON dbo.garages(referral_code) WHERE referral_code IS NOT NULL;
+
+-- 3.1b Subscriptions (Garage SaaS Plan & Trial Tracking)
+CREATE TABLE dbo.subscriptions (
+    subscription_id BIGINT        IDENTITY(1,1) PRIMARY KEY,
+    garage_id       INT           NOT NULL,
+    plan_id         INT           NOT NULL,
+    billing_cycle   VARCHAR(20)   NOT NULL DEFAULT 'MONTHLY', -- MONTHLY, ANNUAL
+    status          VARCHAR(20)   NOT NULL DEFAULT 'TRIAL',   -- TRIAL, ACTIVE, EXPIRED, LOCKED
+    start_date      DATETIME2     NOT NULL,
+    end_date        DATETIME2     NOT NULL,
+    created_at      DATETIME2     DEFAULT SYSUTCDATETIME(),
+    updated_at      DATETIME2     DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_subscriptions_garages FOREIGN KEY (garage_id) REFERENCES dbo.garages(garage_id),
+    CONSTRAINT FK_subscriptions_plans   FOREIGN KEY (plan_id)   REFERENCES dbo.plans(plan_id)
 );
 
 -- 3.2 Roles
@@ -123,7 +166,10 @@ CREATE TABLE dbo.cars (
     default_glass_color    VARCHAR(30)   DEFAULT '#C8D8F0',
     model_3d_path          NVARCHAR(255) NOT NULL,
     status                 VARCHAR(20)   DEFAULT 'READY_FOR_3D',
-    specs_json             NVARCHAR(MAX)
+    specs_json             NVARCHAR(MAX),
+    data_source            NVARCHAR(150) NULL,
+    updated_by             NVARCHAR(100) NULL,
+    updated_at             DATETIME2     DEFAULT SYSUTCDATETIME()
 );
 
 -- 3.6 Parts (Performance Parts Catalog & Fitment Tolerance Specifications)
@@ -150,7 +196,10 @@ CREATE TABLE dbo.parts (
     brake_disc_diameter_mm  INT,
     min_wheel_diameter_inch DECIMAL(4,1),
     asset_url               NVARCHAR(255) NULL,
-    material                NVARCHAR(100) NULL
+    material                NVARCHAR(100) NULL,
+    data_source             NVARCHAR(150) NULL,
+    updated_by              NVARCHAR(100) NULL,
+    updated_at              DATETIME2     DEFAULT SYSUTCDATETIME()
 );
 
 -- 3.7 CarBuilds (Saved 3D Vehicle Configurations with Share Codes)
@@ -252,20 +301,49 @@ CREATE TABLE dbo.warranties (
     status                   VARCHAR(20)   DEFAULT 'ACTIVE',
     CONSTRAINT FK_warranties_workorders FOREIGN KEY (work_order_id) REFERENCES dbo.work_orders(work_order_id)
 );
+
+-- 3.11 Audit Logs (Platform Catalog, Plans, Garage & Subscription Change History)
+CREATE TABLE dbo.audit_logs (
+    audit_id       BIGINT        IDENTITY(1,1) PRIMARY KEY,
+    entity_type    VARCHAR(50)   NOT NULL,
+    entity_id      VARCHAR(60)   NOT NULL,
+    entity_name    NVARCHAR(200),
+    action         VARCHAR(40)   NOT NULL,
+    actor_user_id  BIGINT        NULL,
+    actor_username VARCHAR(50),
+    details        NVARCHAR(MAX),
+    created_at     DATETIME2     DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_auditlogs_users FOREIGN KEY (actor_user_id) REFERENCES dbo.users(user_id)
+);
 GO
 
 -- =========================================================================
 -- 4. SEED DATA (Canonical Roles, Exact Real Car Models, Precision Fitment)
 -- =========================================================================
 
+-- 4.0 Plans (Starter 499k, Pro 899k, Business 1.490k)
+SET IDENTITY_INSERT dbo.plans ON;
+INSERT INTO dbo.plans (plan_id, code, name, monthly_price_vnd, annual_price_vnd, max_users, max_bays, max_builds, crm_level, white_label_logo, white_label_color, hide_platform_brand, export_image, export_video_360, active)
+VALUES
+(1, 'STARTER',  N'Starter',  499000,  4990000,  5,    2,    50,   'BASIC', 1, 0, 0, 1, 0, 1),
+(2, 'PRO',      N'Pro',      899000,  8990000,  15,   6,    500,  'FULL',  1, 1, 0, 1, 1, 1),
+(3, 'BUSINESS', N'Business', 1490000, 14900000, NULL, NULL, NULL, 'FULL',  1, 1, 1, 1, 1, 1);
+SET IDENTITY_INSERT dbo.plans OFF;
+
 -- 4.1 Garages
 SET IDENTITY_INSERT dbo.garages ON;
-INSERT INTO dbo.garages (garage_id, garage_code, garage_name, address, city, phone, email, total_bays, active_bays, monthly_revenue_vnd, fitment_accuracy_rate, rating, status)
-VALUES (1, 'GARAGE-SGN-01', 'AutoTune Saigon Performance Hub',
+INSERT INTO dbo.garages (garage_id, garage_code, garage_name, display_name, address, city, phone, email, total_bays, active_bays, monthly_revenue_vnd, fitment_accuracy_rate, rating, status, logo_url, primary_color, referral_code)
+VALUES (1, 'GARAGE-SGN-01', 'AutoTune Saigon Performance Hub', 'AutoTune Saigon Performance Hub',
         '12 Sala Boulevard, An Loi Dong, Thu Duc City',
         'Ho Chi Minh City', '+84 28 3888 9999', 'contact@autotune-saigon.vn',
-        4, 3, 845000000, 99.98, 4.95, 'ACTIVE');
+        4, 3, 845000000, 99.98, 4.95, 'ACTIVE', '/images/logo.jpg', '#0213B2', 'VT-SGN01');
 SET IDENTITY_INSERT dbo.garages OFF;
+
+-- 4.1b Subscriptions
+SET IDENTITY_INSERT dbo.subscriptions ON;
+INSERT INTO dbo.subscriptions (subscription_id, garage_id, plan_id, billing_cycle, status, start_date, end_date)
+VALUES (1, 1, 2, 'MONTHLY', 'TRIAL', SYSUTCDATETIME(), DATEADD(DAY, 14, SYSUTCDATETIME()));
+SET IDENTITY_INSERT dbo.subscriptions OFF;
 
 -- 4.2 Roles
 SET IDENTITY_INSERT dbo.roles ON;
@@ -447,6 +525,11 @@ VALUES
  DATEADD(DAY, -2, SYSUTCDATETIME()), DATEADD(YEAR, 2, SYSUTCDATETIME()),
  'PASSED_COMPLIANCE_2026', 'QR-VT-GT3-VIP999', 'ACTIVE');
 SET IDENTITY_INSERT dbo.warranties OFF;
+-- 4.12 Initial Platform Audit Log
+SET IDENTITY_INSERT dbo.audit_logs ON;
+INSERT INTO dbo.audit_logs (audit_id, entity_type, entity_id, entity_name, action, actor_user_id, actor_username, details)
+VALUES (1, 'SUBSCRIPTION', '1', 'AutoTune Saigon Performance Hub', 'ACTIVATE_TRIAL', 1, 'admin', N'Initialized 14-day Pro trial subscription on platform seed');
+SET IDENTITY_INSERT dbo.audit_logs OFF;
 GO
 
 PRINT '>>> VirtualTuneDB schema and seed data deployed successfully (100% English)';

@@ -2,6 +2,7 @@ package com.virtualtune.model;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "Parts")
@@ -74,6 +75,15 @@ public class Part {
 
     @Column(name = "brake_disc_diameter_mm")
     private Integer brakeDiscDiameterMm;
+
+    @Column(name = "data_source", length = 150)
+    private String dataSource;
+
+    @Column(name = "updated_by", length = 100)
+    private String updatedBy;
+
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
 
     public Part() {}
 
@@ -173,4 +183,13 @@ public class Part {
 
     public Integer getBrakeDiscDiameterMm() { return brakeDiscDiameterMm; }
     public void setBrakeDiscDiameterMm(Integer brakeDiscDiameterMm) { this.brakeDiscDiameterMm = brakeDiscDiameterMm; }
+
+    public String getDataSource() { return dataSource; }
+    public void setDataSource(String dataSource) { this.dataSource = dataSource; }
+
+    public String getUpdatedBy() { return updatedBy; }
+    public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
+
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }

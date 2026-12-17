@@ -10,5 +10,7 @@ import java.util.Optional;
 @Repository
 public interface PartRepository extends JpaRepository<Part, Long> {
     Optional<Part> findBySku(String sku);
+    Optional<Part> findBySkuIgnoreCase(String sku);
+    boolean existsBySkuIgnoreCase(String sku);
     List<Part> findByCategoryIgnoreCase(String category);
 }

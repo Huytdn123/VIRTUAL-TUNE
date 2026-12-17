@@ -12,6 +12,7 @@ public interface QuotationRepository extends JpaRepository<Quotation, Long> {
     Optional<Quotation> findByQuotationNumber(String quotationNumber);
     List<Quotation> findAllByOrderByCreatedAtDesc();
     List<Quotation> findByGarage_GarageIdOrderByCreatedAtDesc(Integer garageId);
+    long countByGarage_GarageId(Integer garageId);
     List<Quotation> findByCustomer_UserIdOrderByCreatedAtDesc(Long userId);
     List<Quotation> findByStatusOrderByCreatedAtDesc(String status);
     Optional<Quotation> findByCarBuild_BuildId(Long buildId);
