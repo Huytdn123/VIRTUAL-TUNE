@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import React, { useState, useEffect, useCallback } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { userApi, buildApi } from '../services/api'
+import { authApi, userApi, buildApi } from '../services/api'
 import ProfileSection from '../components/account/ProfileSection'
 import SecuritySection from '../components/account/SecuritySection'
 import SavedBuildsSection from '../components/account/SavedBuildsSection'
+import TeamManagementSection from '../components/account/TeamManagementSection'
 
 /**
  * AccountPage - Customer & Partner Profile, Security & 3D Saved Builds Library
@@ -12,9 +13,17 @@ import SavedBuildsSection from '../components/account/SavedBuildsSection'
  */
 export default function AccountPage() {
   const navigate = useNavigate()
-  const { currentUser, role, updateCurrentUser } = useAuth()
+  const [searchParams] = useSearchParams()
+  const { currentUser, role, subscription, isReadOnly, updateCurrentUser } = useAuth()
+  const canAccessTeamTab = role === 'GARAGE_OWNER' || role === 'ADMIN'
 
-  const [activeTab, setActiveTab] = useState('builds') // 'builds' | 'profile' | 'security'
+  const [activeTab, setActiveTab] = useState(() => {
+    const requested = searchParams.get('tab')
+    if (requested === 'team' && (role === 'GARAGE_OWNER' || role === 'ADMIN')) {
+      return 'team'
+    }
+    return 'builds'
+  })
   const [toast, setToast] = useState(null)
 
   // Profile Form State
@@ -39,12 +48,38 @@ export default function AccountPage() {
   const [renamingCode, setRenamingCode] = useState(null)
   const [renameInput, setRenameInput] = useState('')
 
+  // Team & Staff State (GARAGE_OWNER & ADMIN)
+  const [teamUsers, setTeamUsers] = useState([])
+  const [teamLoading, setTeamLoading] = useState(false)
+
   const showToast = (message, type = 'success') => {
     setToast({ message, type })
     setTimeout(() => setToast(null), 3500)
   }
 
-  // Load initial profile and builds
+  const loadTeamUsers = useCallback(async () => {
+    if (!canAccessTeamTab) return
+    setTeamLoading(true)
+    try {
+      const list = await authApi.getAllUsers()
+      setTeamUsers(Array.isArray(list) ? list : [])
+    } catch (err) {
+      console.error('Failed to load team users:', err)
+    } finally {
+      setTeamLoading(false)
+    }
+  }, [canAccessTeamTab])
+
+  useEffect(() => {
+    const requested = searchParams.get('tab')
+    if (requested === 'team' && canAccessTeamTab) {
+      setActiveTab('team')
+    } else if (!canAccessTeamTab && activeTab === 'team') {
+      setActiveTab('builds')
+    }
+  }, [searchParams, canAccessTeamTab, activeTab])
+
+  // Load initial profile, builds, and team accounts
   useEffect(() => {
     if (currentUser) {
       setProfileForm({
@@ -53,8 +88,11 @@ export default function AccountPage() {
         avatarUrl: currentUser.avatar || currentUser.avatarUrl || ''
       })
       void loadMyBuilds()
+      if (canAccessTeamTab) {
+        void loadTeamUsers()
+      }
     }
-  }, [currentUser])
+  }, [currentUser, canAccessTeamTab, loadTeamUsers])
 
   const loadMyBuilds = async () => {
     setBuildsLoading(true)
@@ -185,6 +223,60 @@ export default function AccountPage() {
     showToast(`Share link copied to clipboard! (${shareCode})`)
   }
 
+  // Team & Staff Handlers (AUTH-04)
+  const handleCreateStaff = async (payload) => {
+    try {
+      const created = await authApi.createUser(payload)
+      setTeamUsers(prev => [...prev, created])
+      showToast(`Staff account "${created.fullName}" (@${created.username}) created!`)
+      return true
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Failed to create staff account.'
+      showToast(msg, 'error')
+      return false
+    }
+  }
+
+  const handleUpdateStaffRole = (userId, newRole) => {
+    void authApi.updateUserRole(userId, newRole)
+      .then((updated) => {
+        setTeamUsers(prev => prev.map(u => (u.id === userId ? updated : u)))
+        showToast(`Updated ${updated.fullName}'s role to ${updated.role}!`)
+      })
+      .catch((err) => {
+        showToast(err.response?.data?.message || 'Failed to update staff role.', 'error')
+      })
+  }
+
+  const handleToggleStaffStatus = (userId, nextStatus) => {
+    void authApi.updateUserStatus(userId, nextStatus)
+      .then((updated) => {
+        setTeamUsers(prev => prev.map(u => (u.id === userId ? updated : u)))
+        showToast(
+          updated.status === 'ACTIVE'
+            ? `Unlocked account ${updated.fullName}!`
+            : `Locked account ${updated.fullName}!`
+        )
+      })
+      .catch((err) => {
+        showToast(err.response?.data?.message || 'Failed to change account status.', 'error')
+      })
+  }
+
+  const handleDeleteStaff = (userId, fullName) => {
+    if (!window.confirm(`Are you sure you want to permanently delete staff account "${fullName}"?`)) {
+      return
+    }
+    void authApi.deleteUser(userId)
+      .then(() => {
+        setTeamUsers(prev => prev.filter(u => u.id !== userId))
+        showToast(`Deleted staff account "${fullName}".`)
+      })
+      .catch((err) => {
+        showToast(err.response?.data?.message || 'Failed to delete staff account.', 'error')
+      })
+  }
+
   // Role Color Matrix
   const roleBadgeColors = {
     GARAGE_OWNER: { bg: 'bg-[#EEF2FF] dark:bg-[#1E293B]', border: 'border-[#0213B2]/30 dark:border-blue-900/40', text: 'text-[#0213B2] dark:text-[#60A5FA]', label: 'Garage Owner (B2B)' },
@@ -311,6 +403,7 @@ export default function AccountPage() {
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveTab('security')}
               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer ${
                 activeTab === 'security'
@@ -321,6 +414,30 @@ export default function AccountPage() {
               <span className="material-symbols-outlined text-sm">lock</span>
               <span>Security & Password</span>
             </button>
+
+            {canAccessTeamTab && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('team')}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-150 cursor-pointer ${
+                  activeTab === 'team'
+                    ? 'bg-[#0213B2] text-white shadow-md shadow-[#0213B2]/20'
+                    : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0213B2] dark:hover:text-white hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]'
+                }`}
+              >
+                <span className="material-symbols-outlined text-sm">group</span>
+                <span>Team & Staff</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                    activeTab === 'team'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-100 dark:bg-[#1E293B] text-[#64748B] dark:text-[#94A3B8]'
+                  }`}
+                >
+                  {teamUsers.length}
+                </span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -358,6 +475,21 @@ export default function AccountPage() {
             setSecurityForm={setSecurityForm}
             handlePasswordSubmit={handlePasswordSubmit}
             passwordSaving={passwordSaving}
+          />
+        )}
+
+        {activeTab === 'team' && canAccessTeamTab && (
+          <TeamManagementSection
+            teamUsers={teamUsers}
+            teamLoading={teamLoading}
+            currentUser={currentUser}
+            role={role}
+            subscription={subscription}
+            isReadOnly={isReadOnly}
+            onCreateStaff={handleCreateStaff}
+            onUpdateStaffRole={handleUpdateStaffRole}
+            onToggleStaffStatus={handleToggleStaffStatus}
+            onDeleteStaff={handleDeleteStaff}
           />
         )}
       </div>

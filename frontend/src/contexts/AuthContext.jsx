@@ -3,23 +3,26 @@ import { authApi } from '../services/api'
 
 const AuthContext = createContext(null)
 
-export function AuthProvider({ children }) {
-  const [currentUser, setCurrentUser] = useState(() => {
-    try {
-      const savedUser = localStorage.getItem('vt_auth_user')
-      const savedToken = localStorage.getItem('vt_auth_token')
-      if (savedUser && savedToken) {
-        return JSON.parse(savedUser)
-      }
-      return null
-    } catch {
-      return null
-    }
-  })
+function getStoredToken() {
+  return localStorage.getItem('vt_auth_token') || sessionStorage.getItem('vt_auth_token') || null
+}
 
-  const [token, setToken] = useState(() => {
-    return localStorage.getItem('vt_auth_token') || null
-  })
+function getStoredUser() {
+  try {
+    const savedToken = getStoredToken()
+    const savedUser = localStorage.getItem('vt_auth_user') || sessionStorage.getItem('vt_auth_user')
+    if (savedUser && savedToken) {
+      return JSON.parse(savedUser)
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+export function AuthProvider({ children }) {
+  const [currentUser, setCurrentUser] = useState(getStoredUser)
+  const [token, setToken] = useState(getStoredToken)
 
   const [loginModalOpen, setLoginModalOpen] = useState(false)
 
@@ -29,13 +32,14 @@ export function AuthProvider({ children }) {
   // Verify authentication session with backend on start
   useEffect(() => {
     const initAuth = async () => {
-      const savedToken = localStorage.getItem('vt_auth_token')
+      const savedToken = getStoredToken()
       if (savedToken) {
         try {
           const me = await authApi.getMe()
           if (me) {
             setCurrentUser(me)
-            localStorage.setItem('vt_auth_user', JSON.stringify(me))
+            const storage = localStorage.getItem('vt_auth_token') ? localStorage : sessionStorage
+            storage.setItem('vt_auth_user', JSON.stringify(me))
           }
         } catch {
           // Token expired or invalid
@@ -43,6 +47,8 @@ export function AuthProvider({ children }) {
           setToken(null)
           localStorage.removeItem('vt_auth_token')
           localStorage.removeItem('vt_auth_user')
+          sessionStorage.removeItem('vt_auth_token')
+          sessionStorage.removeItem('vt_auth_user')
         }
       }
     }
@@ -51,19 +57,32 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (currentUser) {
-      localStorage.setItem('vt_auth_user', JSON.stringify(currentUser))
+      const storage = localStorage.getItem('vt_auth_token') ? localStorage : sessionStorage
+      storage.setItem('vt_auth_user', JSON.stringify(currentUser))
     } else {
       localStorage.removeItem('vt_auth_user')
+      sessionStorage.removeItem('vt_auth_user')
     }
   }, [currentUser])
 
   // Real backend authentication
-  const login = useCallback(async (username, password) => {
+  const login = useCallback(async (username, password, rememberMe = true) => {
     try {
       const res = await authApi.login(username.trim(), password)
       if (res?.success && res?.token) {
+        const targetStorage = rememberMe ? localStorage : sessionStorage
+        const otherStorage = rememberMe ? sessionStorage : localStorage
+        otherStorage.removeItem('vt_auth_token')
+        otherStorage.removeItem('vt_auth_user')
+
         setToken(res.token)
-        localStorage.setItem('vt_auth_token', res.token)
+        targetStorage.setItem('vt_auth_token', res.token)
+
+        if (rememberMe) {
+          localStorage.setItem('vt_remember_username', username.trim())
+        } else {
+          localStorage.removeItem('vt_remember_username')
+        }
 
         // Fetch /api/auth/me to get the full authenticated UserDTO
         let user = res.user
@@ -75,13 +94,32 @@ export function AuthProvider({ children }) {
         }
 
         setCurrentUser(user)
-        localStorage.setItem('vt_auth_user', JSON.stringify(user))
+        targetStorage.setItem('vt_auth_user', JSON.stringify(user))
         closeLoginModal()
         return { success: true, user }
       }
-      return { success: false, message: res?.message || 'Invalid username or password' }
+      return { success: false, message: res?.message || 'Invalid username/email or password.' }
     } catch (err) {
-      const errorMsg = err.response?.data?.message || 'Invalid username or password'
+      const errorMsg = err.response?.data?.message || 'Invalid username/email or password.'
+      return { success: false, message: errorMsg }
+    }
+  }, [closeLoginModal])
+
+  // Garage B2B registration + immediate 14-day Pro Trial login
+  const registerGarage = useCallback(async (payload) => {
+    try {
+      const res = await authApi.registerGarage(payload)
+      if (res?.success && res?.token) {
+        setToken(res.token)
+        localStorage.setItem('vt_auth_token', res.token)
+        setCurrentUser(res.user)
+        localStorage.setItem('vt_auth_user', JSON.stringify(res.user))
+        closeLoginModal()
+        return { success: true, user: res.user, message: res.message }
+      }
+      return { success: false, message: res?.message || 'Garage registration failed.' }
+    } catch (err) {
+      const errorMsg = err.response?.data?.message || 'Garage registration failed. Please check your details.'
       return { success: false, message: errorMsg }
     }
   }, [closeLoginModal])
@@ -97,6 +135,8 @@ export function AuthProvider({ children }) {
     setToken(null)
     localStorage.removeItem('vt_auth_token')
     localStorage.removeItem('vt_auth_user')
+    sessionStorage.removeItem('vt_auth_token')
+    sessionStorage.removeItem('vt_auth_user')
   }, [])
 
   const updateCurrentUser = useCallback((updatedUser) => {
@@ -148,6 +188,7 @@ export function AuthProvider({ children }) {
     isReadOnly,
     hasFeature,
     login,
+    registerGarage,
     logout,
     updateCurrentUser,
     loginModalOpen,
@@ -167,6 +208,7 @@ export function AuthProvider({ children }) {
     isReadOnly,
     hasFeature,
     login,
+    registerGarage,
     logout,
     updateCurrentUser,
     loginModalOpen,

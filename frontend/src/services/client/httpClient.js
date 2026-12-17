@@ -26,7 +26,7 @@ export const client = axios.create({
 
 // Attach Bearer JWT token automatically to every outgoing request
 client.interceptors.request.use((config) => {
-  const token = localStorage.getItem('vt_auth_token')
+  const token = localStorage.getItem('vt_auth_token') || sessionStorage.getItem('vt_auth_token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }

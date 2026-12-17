@@ -19,6 +19,9 @@ import KnowledgeHubPage from './pages/KnowledgeHubPage'
 import PartsCartCheckoutPage from './pages/PartsCartCheckoutPage'
 import PartsStorePage from './pages/PartsStorePage'
 import AccountPage from './pages/AccountPage'
+import RegisterGaragePage from './pages/RegisterGaragePage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 
 // Replaces the old /login page — just opens the LoginModal overlay on the home screen
 function LoginRedirect() {
@@ -58,6 +61,9 @@ function isGlobalInterceptIgnored(target, pathname, clickable) {
     target.closest('header') ||
     target.closest('input, textarea, select') ||
     pathname === '/login' ||
+    pathname.startsWith('/register') ||
+    pathname.startsWith('/forgot-password') ||
+    pathname.startsWith('/reset-password') ||
     pathname.startsWith('/configurator') ||
     pathname.startsWith('/cars') ||
     pathname.startsWith('/quotation') ||
@@ -165,8 +171,11 @@ function InteractiveAppWrapper() {
       <main className="flex-1 flex flex-col">
         <Suspense fallback={<PageLoadingFallback />}>
           <Routes>
-            {/* Authentication: open the modal overlay and go home */}
+            {/* Authentication & Garage Self-Registration */}
             <Route path="/login" element={<LoginRedirect />} />
+            <Route path="/register" element={<RegisterGaragePage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
 
           {/* Main Precision Modules with RBAC */}
           <Route path="/" element={<HomePage />} />
