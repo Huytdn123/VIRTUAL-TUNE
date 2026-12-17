@@ -108,6 +108,12 @@
 				<configuration>
 					<source>25</source>
 					<target>25</target>
+					<annotationProcessorPaths>
+						<path>
+							<groupId>org.projectlombok</groupId>
+							<artifactId>lombok</artifactId>
+						</path>
+					</annotationProcessorPaths>
 					<compilerArgs>
 						<arg>-Xlint:all</arg>
 					</compilerArgs>

@@ -1,34 +1,40 @@
 package com.virtualtune.security;
 
 import com.virtualtune.model.User;
+import lombok.Getter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.List;
 
 public class UserPrincipal implements UserDetails {
 
+    @Serial
     private static final long serialVersionUID = 1L;
 
+    @Getter
     private final Long userId;
     private final String username;
     private final String password;
+    @Getter
     private final String fullName;
+    @Getter
     private final String email;
+    @Getter
     private final String role;
+    @Getter
     private final Integer garageId;
+    @Getter
     private final String garageName;
-    private final String avatarUrl;
     private final boolean accountNonLocked;
     private final boolean enabled;
     private final ArrayList<GrantedAuthority> authorities;
-    private final ArrayList<String> permissions;
 
-    private UserPrincipal(User user, ArrayList<GrantedAuthority> authorities, ArrayList<String> permissions) {
+    private UserPrincipal(User user, ArrayList<GrantedAuthority> authorities) {
         this.userId = user.getUserId();
         this.username = user.getUsername();
         this.password = user.getPasswordHash();
@@ -37,47 +43,26 @@ public class UserPrincipal implements UserDetails {
         this.role = user.getRole() != null ? user.getRole().getRoleCode() : "GUEST";
         this.garageId = user.getGarage() != null ? user.getGarage().getGarageId() : null;
         this.garageName = user.getGarage() != null ? user.getGarage().getGarageName() : null;
-        this.avatarUrl = user.getAvatarUrl();
         this.accountNonLocked = !"LOCKED".equalsIgnoreCase(user.getStatus());
         this.enabled = user.getStatus() == null || "ACTIVE".equalsIgnoreCase(user.getStatus());
         this.authorities = authorities;
-        this.permissions = permissions;
     }
 
     public static UserPrincipal create(User user) {
         ArrayList<GrantedAuthority> authorities = new ArrayList<>();
-        ArrayList<String> permCodes = new ArrayList<>();
 
         if (user.getRole() != null) {
             String roleCode = user.getRole().getRoleCode().toUpperCase();
             authorities.add(new SimpleGrantedAuthority("ROLE_" + roleCode));
 
             if (user.getRole().getPermissions() != null) {
-                user.getRole().getPermissions().forEach(p -> {
-                    authorities.add(new SimpleGrantedAuthority(p.getPermissionCode()));
-                    permCodes.add(p.getPermissionCode());
-                });
+                user.getRole().getPermissions().forEach(p ->
+                        authorities.add(new SimpleGrantedAuthority(p.getPermissionCode())));
             }
         }
 
-        return new UserPrincipal(user, authorities, permCodes);
+        return new UserPrincipal(user, authorities);
     }
-
-    public Long getUserId() { return userId; }
-
-    public String getFullName() { return fullName; }
-
-    public String getEmail() { return email; }
-
-    public String getRole() { return role; }
-
-    public Integer getGarageId() { return garageId; }
-
-    public String getGarageName() { return garageName; }
-
-    public String getAvatarUrl() { return avatarUrl; }
-
-    public List<String> getPermissions() { return Collections.unmodifiableList(permissions); }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

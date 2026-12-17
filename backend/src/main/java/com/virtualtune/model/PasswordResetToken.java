@@ -1,6 +1,10 @@
 package com.virtualtune.model;
 
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
@@ -9,6 +13,9 @@ import java.time.ZoneId;
  */
 @Entity
 @Table(name = "PasswordResetTokens")
+@Getter
+@Setter
+@NoArgsConstructor
 public class PasswordResetToken {
 
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -37,10 +44,6 @@ public class PasswordResetToken {
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now(VN_ZONE);
 
-    public PasswordResetToken() {
-        // Default constructor for JPA
-    }
-
     public PasswordResetToken(User user, String tokenHash, LocalDateTime expiresAt) {
         this.user = user;
         this.tokenHash = tokenHash;
@@ -53,25 +56,4 @@ public class PasswordResetToken {
     public boolean isExpired() {
         return expiresAt == null || expiresAt.isBefore(LocalDateTime.now(VN_ZONE));
     }
-
-    public Long getTokenId() { return tokenId; }
-    public void setTokenId(Long tokenId) { this.tokenId = tokenId; }
-
-    public User getUser() { return user; }
-    public void setUser(User user) { this.user = user; }
-
-    public String getTokenHash() { return tokenHash; }
-    public void setTokenHash(String tokenHash) { this.tokenHash = tokenHash; }
-
-    public LocalDateTime getExpiresAt() { return expiresAt; }
-    public void setExpiresAt(LocalDateTime expiresAt) { this.expiresAt = expiresAt; }
-
-    public Boolean getUsed() { return used; }
-    public void setUsed(Boolean used) { this.used = used; }
-
-    public LocalDateTime getUsedAt() { return usedAt; }
-    public void setUsedAt(LocalDateTime usedAt) { this.usedAt = usedAt; }
-
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

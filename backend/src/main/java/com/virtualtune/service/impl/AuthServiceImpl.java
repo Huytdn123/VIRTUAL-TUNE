@@ -320,7 +320,7 @@ public class AuthServiceImpl implements AuthService {
         if (!isValidVnPhone(normalizedPhone)) {
             throw new BadRequestException("Số điện thoại không hợp lệ (VD: 0901234567 hoặc +84901234567).");
         }
-        if (isBlank(req.getEmail()) || !isValidEmail(req.getEmail().trim())) {
+        if (isBlank(req.getEmail()) || isInvalidEmail(req.getEmail().trim())) {
             throw new BadRequestException("Địa chỉ email không hợp lệ.");
         }
         if (req.getPassword() == null || req.getPassword().length() < 8) {
@@ -332,7 +332,7 @@ public class AuthServiceImpl implements AuthService {
         if (req == null || isBlank(req.getFullName()) || isBlank(req.getEmail())) {
             throw new BadRequestException("Vui lòng nhập đầy đủ Họ tên và Email nhân viên.");
         }
-        if (!isValidEmail(req.getEmail().trim())) {
+        if (isInvalidEmail(req.getEmail().trim())) {
             throw new BadRequestException("Địa chỉ email nhân viên không hợp lệ.");
         }
         if (req.getPassword() == null || req.getPassword().length() < 6) {
@@ -340,17 +340,17 @@ public class AuthServiceImpl implements AuthService {
         }
     }
 
-    private boolean isValidEmail(String email) {
+    private boolean isInvalidEmail(String email) {
         if (email == null || email.isEmpty() || email.contains(" ")) {
-            return false;
+            return true;
         }
         int atIdx = email.indexOf('@');
         if (atIdx <= 0 || atIdx != email.lastIndexOf('@')) {
-            return false;
+            return true;
         }
         String domain = email.substring(atIdx + 1);
         int dotIdx = domain.lastIndexOf('.');
-        return dotIdx > 0 && dotIdx < domain.length() - 1;
+        return dotIdx <= 0 || dotIdx >= domain.length() - 1;
     }
 
     private boolean isValidVnPhone(String phone) {
