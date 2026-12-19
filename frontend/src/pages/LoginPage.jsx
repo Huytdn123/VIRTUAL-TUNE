@@ -4,7 +4,8 @@ import { useAuth, resolveRoleLandingPath } from '../contexts/AuthContext'
 import AuthSplitLayout, { authInputClass, AuthFieldError } from '../components/auth/AuthSplitLayout'
 import { getEnglishCodeMessage } from '../utils/authErrorMessages'
 
-const IS_DEV_MODE = import.meta.env.DEV
+const SHOW_DEMO_ACCOUNTS =
+  import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS === 'true'
 
 const DEMO_ACCOUNTS = [
   { label: 'Garage Owner (Starter)', username: 'owner_starter', password: 'password123' },
@@ -269,7 +270,7 @@ export default function LoginPage() {
             <span>Remember me</span>
           </label>
 
-          {IS_DEV_MODE && (
+          {SHOW_DEMO_ACCOUNTS && (
             <button
               type="button"
               onClick={() => setShowDemoPicker((prev) => !prev)}
@@ -280,10 +281,10 @@ export default function LoginPage() {
           )}
         </div>
 
-        {IS_DEV_MODE && showDemoPicker && (
+        {SHOW_DEMO_ACCOUNTS && showDemoPicker && (
           <div className="p-3.5 rounded-[12px] bg-slate-50 dark:bg-[#1B1E2E] border border-slate-200 dark:border-white/15 space-y-2">
             <p className="text-[11px] text-slate-600 dark:text-slate-300">
-              Quick-fill a demo role (dev environment only):
+              Quick-fill a demo role:
             </p>
             <div className="flex flex-wrap gap-1.5">
               {DEMO_ACCOUNTS.map((acc) => (

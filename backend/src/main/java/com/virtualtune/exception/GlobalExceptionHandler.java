@@ -14,7 +14,6 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.stream.Collectors;
 
-@SuppressWarnings("unused")
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
