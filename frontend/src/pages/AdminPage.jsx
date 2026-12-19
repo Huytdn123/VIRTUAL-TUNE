@@ -204,6 +204,7 @@ export default function AdminPage() {
             {activeTab === 'parts' && (
               <AdminPartsTab
                 parts={parts}
+                cars={cars}
                 onRefresh={() => fetchAllData()}
                 onToast={showToast}
               />

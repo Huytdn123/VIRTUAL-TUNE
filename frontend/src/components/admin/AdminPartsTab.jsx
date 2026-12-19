@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { adminService, formatVnd, formatDateTime } from '../../services/adminService'
 
 const PART_CATEGORIES = [
@@ -42,7 +42,214 @@ const EMPTY_PART_FORM = {
   dataSource: 'Manufacturer Spec'
 }
 
-export default function AdminPartsTab({ parts, onRefresh, onToast }) {
+function parseVehicleList(raw) {
+  if (!raw || typeof raw !== 'string') return []
+  return raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+}
+
+function CompatibleVehiclesDropdown({ cars = [], value, onChange }) {
+  const [open, setOpen] = useState(false)
+  const [filterText, setFilterText] = useState('')
+  const containerRef = useRef(null)
+
+  useEffect(() => {
+    function handleOutsideClick(event) {
+      if (containerRef.current && !containerRef.current.contains(event.target)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick)
+    return () => document.removeEventListener('mousedown', handleOutsideClick)
+  }, [])
+
+  const selectedVehicles = useMemo(() => parseVehicleList(value), [value])
+
+  const vehicleOptions = useMemo(() => {
+    const map = new Map()
+    cars.forEach((c) => {
+      const label = `${c.brand || ''} ${c.model || ''}`.trim()
+      if (!label) return
+      if (!map.has(label.toLowerCase())) {
+        map.set(label.toLowerCase(), {
+          label,
+          boltPattern: c.stockBoltPattern,
+          year: c.yearManufactured,
+          isCatalog: true
+        })
+      }
+    })
+    selectedVehicles.forEach((existing) => {
+      if (!map.has(existing.toLowerCase())) {
+        map.set(existing.toLowerCase(), {
+          label: existing,
+          boltPattern: null,
+          year: null,
+          isCatalog: false
+        })
+      }
+    })
+    return Array.from(map.values())
+  }, [cars, selectedVehicles])
+
+  const filteredOptions = useMemo(() => {
+    const q = filterText.trim().toLowerCase()
+    if (!q) return vehicleOptions
+    return vehicleOptions.filter(
+      (opt) =>
+        opt.label.toLowerCase().includes(q) ||
+        (opt.boltPattern && opt.boltPattern.toLowerCase().includes(q))
+    )
+  }, [vehicleOptions, filterText])
+
+  const isSelected = (label) =>
+    selectedVehicles.some((v) => v.toLowerCase() === label.toLowerCase())
+
+  const toggleVehicle = (label) => {
+    const exists = isSelected(label)
+    const next = exists
+      ? selectedVehicles.filter((v) => v.toLowerCase() !== label.toLowerCase())
+      : [...selectedVehicles, label]
+    onChange(next.join(', '))
+  }
+
+  const selectAllCatalog = () => {
+    const catalogLabels = vehicleOptions.filter((o) => o.isCatalog).map((o) => o.label)
+    const nonCatalogSelected = selectedVehicles.filter(
+      (v) => !catalogLabels.some((cl) => cl.toLowerCase() === v.toLowerCase())
+    )
+    onChange([...catalogLabels, ...nonCatalogSelected].join(', '))
+  }
+
+  const clearAll = () => {
+    onChange('')
+  }
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#1B1D28] border border-slate-200 dark:border-[#282A3A] flex items-center justify-between gap-2 text-left hover:border-[#0213B2] focus:outline-none focus:border-[#0213B2] cursor-pointer"
+      >
+        <span className={`truncate ${selectedVehicles.length === 0 ? 'text-slate-400' : 'text-slate-900 dark:text-slate-100 font-medium'}`}>
+          {selectedVehicles.length === 0
+            ? 'Select compatible vehicles...'
+            : `${selectedVehicles.length} vehicle(s) selected: ${selectedVehicles.join(', ')}`}
+        </span>
+        <span
+          className="material-symbols-outlined text-base text-slate-400 shrink-0 transition-transform duration-150"
+          style={{ transform: open ? 'rotate(180deg)' : 'none' }}
+        >
+          expand_more
+        </span>
+      </button>
+
+      {selectedVehicles.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mt-1.5">
+          {selectedVehicles.map((v) => (
+            <span
+              key={v}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#EEF2FF] dark:bg-[#161C3B] text-[#0213B2] dark:text-[#93C5FD] border border-slate-200 dark:border-[#282A3A]"
+            >
+              <span>{v}</span>
+              <button
+                type="button"
+                onClick={() => toggleVehicle(v)}
+                className="hover:text-red-500 cursor-pointer flex items-center"
+                title={`Remove ${v}`}
+              >
+                <span className="material-symbols-outlined text-xs">close</span>
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {open && (
+        <div className="absolute left-0 right-0 mt-1.5 z-30 rounded-xl bg-white dark:bg-[#14151D] border border-slate-200 dark:border-[#282A3A] shadow-xl overflow-hidden">
+          <div className="p-2 border-b border-slate-100 dark:border-[#282A3A] flex items-center justify-between gap-2 bg-slate-50 dark:bg-[#1B1D28]">
+            <div className="relative flex-1">
+              <span className="material-symbols-outlined absolute left-2 top-1.5 text-slate-400 text-sm">search</span>
+              <input
+                type="text"
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+                placeholder="Filter vehicle or PCD..."
+                className="w-full pl-7 pr-2 py-1 text-[11px] rounded-lg bg-white dark:bg-[#14151D] border border-slate-200 dark:border-[#282A3A] focus:outline-none focus:border-[#0213B2]"
+              />
+            </div>
+            <div className="flex items-center gap-2 shrink-0 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={selectAllCatalog}
+                className="text-[#0213B2] dark:text-[#60A5FA] hover:underline cursor-pointer"
+              >
+                Select All
+              </button>
+              <span className="text-slate-300">|</span>
+              <button
+                type="button"
+                onClick={clearAll}
+                className="text-slate-500 hover:text-red-500 hover:underline cursor-pointer"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-[#282A3A]">
+            {filteredOptions.length === 0 ? (
+              <div className="py-4 px-3 text-center text-[11px] text-slate-400">
+                No vehicles found.
+              </div>
+            ) : (
+              filteredOptions.map((opt) => {
+                const checked = isSelected(opt.label)
+                return (
+                  <label
+                    key={opt.label}
+                    className={`flex items-center justify-between gap-2 px-3 py-2 cursor-pointer transition-colors ${
+                      checked
+                        ? 'bg-[#EEF2FF]/70 dark:bg-[#161C3B]/60'
+                        : 'hover:bg-slate-50 dark:hover:bg-[#1B1D28]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleVehicle(opt.label)}
+                        className="rounded border-slate-300 text-[#0213B2] focus:ring-[#0213B2] cursor-pointer"
+                      />
+                      <span className="font-medium text-slate-800 dark:text-slate-100 truncate">
+                        {opt.label}
+                      </span>
+                      {!opt.isCatalog && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 font-mono">
+                          Custom
+                        </span>
+                      )}
+                    </div>
+                    {opt.boltPattern && (
+                      <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                        {opt.boltPattern}
+                      </span>
+                    )}
+                  </label>
+                )
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function AdminPartsTab({ parts, cars = [], onRefresh, onToast }) {
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('ALL')
 
@@ -429,12 +636,10 @@ export default function AdminPartsTab({ parts, onRefresh, onToast }) {
 
               <div>
                 <label className="block font-bold mb-1">Compatible Vehicles *</label>
-                <input
-                  type="text"
+                <CompatibleVehiclesDropdown
+                  cars={cars}
                   value={form.compatibleVehicles}
-                  onChange={(e) => setForm({ ...form, compatibleVehicles: e.target.value })}
-                  placeholder="Ferrari 458 Italia, Porsche 911 Carrera (991)..."
-                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#1B1D28] border border-slate-200 dark:border-[#282A3A]"
+                  onChange={(nextValue) => setForm({ ...form, compatibleVehicles: nextValue })}
                 />
               </div>
 
