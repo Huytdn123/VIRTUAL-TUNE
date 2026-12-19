@@ -25,7 +25,6 @@ public class AdminServiceImpl implements AdminService {
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String STATUS_LOCKED = "LOCKED";
     private static final String STATUS_TRIAL = "TRIAL";
-    private static final String STATUS_EXPIRED = "EXPIRED";
     private static final String CYCLE_ANNUAL = "ANNUAL";
     private static final String CYCLE_MONTHLY = "MONTHLY";
 

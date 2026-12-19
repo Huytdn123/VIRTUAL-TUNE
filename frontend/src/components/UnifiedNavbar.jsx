@@ -591,7 +591,14 @@ export default function UnifiedNavbar() {
   const [activeDropdown, setActiveDropdown] = useState(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [brandingSyncTick, setBrandingSyncTick] = useState(0)
   const navRef = useRef(null)
+
+  useEffect(() => {
+    const onBrandUpdate = () => setBrandingSyncTick((t) => t + 1)
+    window.addEventListener('vt:garage-branding-updated', onBrandUpdate)
+    return () => window.removeEventListener('vt:garage-branding-updated', onBrandUpdate)
+  }, [])
 
   const filteredGroups = getFilteredNavGroups(currentUser, role)
   const tokens = getNavThemeTokens(isDark)
@@ -603,9 +610,19 @@ export default function UnifiedNavbar() {
   const navSubBg = 'var(--vt-brand-nav-subbg)'
   const navDivider = 'var(--vt-brand-nav-divider)'
 
+  const garageIdKey = garage?.garageId || 'default'
+  const isProfileReset = brandingSyncTick >= 0 && typeof window !== 'undefined' && localStorage.getItem(`vt_profile_reset_${garageIdKey}`) === '1'
+  const isProfileSaved = brandingSyncTick >= 0 && typeof window !== 'undefined' && localStorage.getItem(`vt_profile_saved_${garageIdKey}`) === '1'
   const hasCustomGarageLogo = Boolean(currentUser && garage?.logoUrl && !garage.logoUrl.endsWith('/images/logo.jpg'))
+  const hasCustomColor = Boolean(currentUser && garage?.primaryColor && garage.primaryColor.trim().toUpperCase() !== '#0213B2')
+  const canHidePlatformBrand = Boolean(currentUser && garage?.hidePlatformBrandAllowed && garage?.hidePlatformBrand)
   const workshopDisplayName = currentUser ? (garage?.displayName || garage?.garageName) : null
-  const showCustomNavbarBrand = Boolean(currentUser && garage && (hasCustomGarageLogo || garage.hidePlatformBrand))
+  const showCustomNavbarBrand = Boolean(
+    currentUser &&
+    garage &&
+    !isProfileReset &&
+    (hasCustomGarageLogo || hasCustomColor || canHidePlatformBrand || isProfileSaved)
+  )
 
   useEffect(() => {
     setActiveDropdown(null)
@@ -657,16 +674,16 @@ export default function UnifiedNavbar() {
                     style={{ height: '42px', maxWidth: '175px', objectFit: 'contain', objectPosition: 'left center' }}
                   />
                 )}
-                <div className="leading-tight max-w-[210px]">
+                <div className="leading-tight max-w-[260px]">
                   <span
-                    className="block text-sm font-extrabold tracking-tight truncate uppercase"
+                    className="block text-[15px] font-extrabold tracking-tight truncate uppercase"
                     style={{ fontFamily: "'Montserrat', sans-serif", color: navTextColor }}
                   >
                     {workshopDisplayName}
                   </span>
-                  {!garage?.hidePlatformBrand && (
+                  {!canHidePlatformBrand && (
                     <span
-                      className="block text-[9.5px] font-mono tracking-wider opacity-80 truncate"
+                      className="block text-[11px] font-mono font-medium tracking-wide opacity-90 truncate"
                       style={{ color: navTextColor }}
                     >
                       Powered by VIRTUAL TUNE

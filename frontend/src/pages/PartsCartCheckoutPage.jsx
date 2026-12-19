@@ -145,7 +145,7 @@ export default function PartsCartCheckoutPage() {
   }
 
   return (
-    <div className="flex-1 flex flex-col bg-[#F3F5FA] dark:bg-[#0B0C10] text-[#111827] dark:text-[#F8FAFC] font-['Inter',sans-serif] min-h-[calc(100vh-64px)] transition-colors duration-200 selection:bg-[#0213B2]/20 selection:text-[#0213B2]">
+    <div className="flex-1 flex flex-col bg-[#F3F5FA] dark:bg-[#0B0C10] text-[#111827] dark:text-[#F8FAFC] font-['Inter',sans-serif] min-h-[calc(100vh-64px)] transition-colors duration-200">
       {/* Toast Feedback */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 px-4 py-3 bg-[#0213B2] border border-white/20 text-white text-xs font-['Montserrat'] font-bold rounded-xl shadow-2xl flex items-center gap-2.5 animate-in fade-in duration-200">

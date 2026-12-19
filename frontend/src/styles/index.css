@@ -831,6 +831,12 @@ html.dark .vt-card-interactive:hover {
 .stagger-3 { transition-delay: 0.20s; }
 .stagger-4 { transition-delay: 0.28s; }
 
+/* ── Accessible High-Contrast Text Selection (Unified Light + Dark, follows active brand color) ── */
+::selection {
+  background-color: var(--vt-brand-primary);
+  color: var(--vt-brand-contrast);
+}
+
 /* ── Dynamic Global White-Label Brand Bindings (Light + Dark) ──────────── */
 /* Automatically re-themes all hardcoded #0213B2 / #2563EB / #3B82F6 brand classes from --vt-brand-* */
 [class~="bg-[#0213B2]"]:not([data-brand-fixed]),
@@ -840,19 +846,19 @@ html.dark .vt-card-interactive:hover {
   color: var(--vt-brand-contrast) !important;
 }
 
-[class*="bg-[#0213B2]/20"]:not([data-brand-fixed]),
-[class*="bg-[#0213B2]/25"]:not([data-brand-fixed]),
-[class*="bg-[#0213B2]/30"]:not([data-brand-fixed]),
-[class*="bg-[#0213B2]/35"]:not([data-brand-fixed]),
-[class*="bg-[#2563EB]/20"]:not([data-brand-fixed]),
-[class*="bg-[#2563EB]/25"]:not([data-brand-fixed]) {
+[class~="bg-[#0213B2]/20"]:not([data-brand-fixed]),
+[class~="bg-[#0213B2]/25"]:not([data-brand-fixed]),
+[class~="bg-[#0213B2]/30"]:not([data-brand-fixed]),
+[class~="bg-[#0213B2]/35"]:not([data-brand-fixed]),
+[class~="bg-[#2563EB]/20"]:not([data-brand-fixed]),
+[class~="bg-[#2563EB]/25"]:not([data-brand-fixed]) {
   background-color: var(--vt-brand-tint-strong) !important;
 }
 
-[class*="bg-[#0213B2]/10"]:not([data-brand-fixed]),
-[class*="bg-[#0213B2]/15"]:not([data-brand-fixed]),
-[class*="bg-[#2563EB]/10"]:not([data-brand-fixed]),
-[class*="bg-[#2563EB]/15"]:not([data-brand-fixed]) {
+[class~="bg-[#0213B2]/10"]:not([data-brand-fixed]),
+[class~="bg-[#0213B2]/15"]:not([data-brand-fixed]),
+[class~="bg-[#2563EB]/10"]:not([data-brand-fixed]),
+[class~="bg-[#2563EB]/15"]:not([data-brand-fixed]) {
   background-color: var(--vt-brand-tint) !important;
 }
 

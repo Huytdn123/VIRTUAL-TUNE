@@ -1,109 +1,232 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 const ONBOARDING_STEPS = [
   {
     id: 'profile',
-    title: 'Cập nhật địa chỉ & logo xưởng',
-    desc: 'Hoàn thiện hồ sơ xưởng và gắn thương hiệu lên báo giá.',
+    title: 'Workshop Profile & Branding',
+    desc: 'Set your workshop address, contact info, logo, and theme color for quotes.',
     path: '/profile',
-    cta: 'Thiết lập hồ sơ'
+    cta: 'Open Profile',
+    icon: 'storefront'
   },
   {
     id: 'team',
-    title: 'Tạo tài khoản nhân viên',
-    desc: 'Thêm Kỹ thuật viên trưởng hoặc Nhân viên tư vấn vào xưởng.',
+    title: 'Invite Team Members',
+    desc: 'Add Lead Technicians or Sales Advisors to collaborate in your workshop.',
     path: '/account?tab=team',
-    cta: 'Quản lý nhân sự'
+    cta: 'Manage Team',
+    icon: 'group_add'
   },
   {
     id: 'build',
-    title: 'Tạo bản độ 3D đầu tiên',
-    desc: 'Thử phối màu sơn, mâm và cánh gió trong Studio 3D.',
+    title: 'Create First 3D Build',
+    desc: 'Configure paint, forged wheels, and aero parts inside the 3D Studio.',
     path: '/configurator',
-    cta: 'Mở Studio 3D'
+    cta: 'Open 3D Studio',
+    icon: 'view_in_ar'
   },
   {
     id: 'quotation',
-    title: 'Lập báo giá đầu tiên',
-    desc: 'Tạo báo giá cho khách và theo dõi trạng thái duyệt.',
+    title: 'Issue First Quotation',
+    desc: 'Generate a branded customer quote and track approval status.',
     path: '/quotation',
-    cta: 'Tạo báo giá'
+    cta: 'Create Quote',
+    icon: 'request_quote'
   }
 ]
 
-export default function OnboardingChecklistCard({ garage, trialDaysRemaining, onDismiss }) {
+function computeAutoCompleted(garage, summary, quotationsCount) {
+  const auto = {}
+  const gid = garage?.garageId || 'default'
+  const isReset = typeof window !== 'undefined' && localStorage.getItem(`vt_profile_reset_${gid}`) === '1'
+  const isSaved = typeof window !== 'undefined' && localStorage.getItem(`vt_profile_saved_${gid}`) === '1'
+  const hasAddress = Boolean(garage?.address && garage.address.trim())
+  const hasPhone = Boolean(garage?.phone && garage.phone.trim())
+  const hasCustomLogo = Boolean(garage?.logoUrl && !garage.logoUrl.endsWith('/images/logo.jpg'))
+  const hasCustomColor = Boolean(
+    garage?.primaryColor && garage.primaryColor.trim().toUpperCase() !== '#0213B2'
+  )
+  const hasHideBrand = Boolean(garage?.hidePlatformBrandAllowed && garage?.hidePlatformBrand)
+  if (!isReset && hasAddress && hasPhone && (hasCustomLogo || hasCustomColor || hasHideBrand || isSaved)) {
+    auto.profile = true
+  }
+  if ((summary?.occupiedStaffSeats ?? 0) > 0) {
+    auto.team = true
+  }
+  if ((summary?.savedBuildsCount ?? 0) > 0) {
+    auto.build = true
+  }
+  if ((quotationsCount ?? 0) > 0) {
+    auto.quotation = true
+  }
+  return auto
+}
+
+function getStatusBadgeLabel(subscription, trialDaysRemaining) {
+  const effectiveStatus = (subscription?.effectiveStatus || '').toUpperCase()
+  const planName = subscription?.planName || (subscription?.planCode ? subscription.planCode.charAt(0) + subscription.planCode.slice(1).toLowerCase() : 'Starter')
+
+  if (effectiveStatus === 'TRIAL') {
+    const days = Math.max(0, Number(trialDaysRemaining ?? subscription?.daysRemaining ?? 0))
+    return {
+      text: days > 0 ? `Quick Start • ${days}-day ${planName} trial left` : `Quick Start • ${planName} trial ends today`,
+      cls: 'bg-blue-50 text-[#0213B2] border-[#0213B2]/20 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60'
+    }
+  }
+  if (effectiveStatus === 'ACTIVE') {
+    return {
+      text: `Quick Start • ${planName} Plan · Active`,
+      cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60'
+    }
+  }
+  if (effectiveStatus === 'EXPIRED' || effectiveStatus === 'LOCKED') {
+    return {
+      text: `Quick Start • ${planName} Plan · Read-Only`,
+      cls: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60'
+    }
+  }
+  return {
+    text: `Quick Start • ${planName} Plan`,
+    cls: 'bg-[#EEF2FF] text-[#0213B2] border-[#0213B2]/20 dark:bg-[#1E293B] dark:text-[#60A5FA] dark:border-[#60A5FA]/30'
+  }
+}
+
+export default function OnboardingChecklistCard({
+  garage,
+  subscription,
+  trialDaysRemaining,
+  summary,
+  quotationsCount = 0,
+  onDismiss
+}) {
   const navigate = useNavigate()
-  const [completedIds, setCompletedIds] = useState([])
+  const storageKey = `vt_onboarding_done_${garage?.garageId || 'default'}`
+
+  const [manualIds, setManualIds] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || '[]')
+      return Array.isArray(saved) ? saved : []
+    } catch {
+      return []
+    }
+  })
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || '[]')
+      setManualIds(Array.isArray(saved) ? saved : [])
+    } catch {
+      setManualIds([])
+    }
+  }, [storageKey])
+
+  const autoCompleted = useMemo(
+    () => computeAutoCompleted(garage, summary, quotationsCount),
+    [garage, summary, quotationsCount]
+  )
 
   const toggleStep = (id) => {
-    setCompletedIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]))
+    if (autoCompleted[id]) return
+    setManualIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next))
+      } catch {
+        // ignore storage quota errors
+      }
+      return next
+    })
   }
 
-  const percent = Math.round((completedIds.length / ONBOARDING_STEPS.length) * 100)
+  const completedCount = ONBOARDING_STEPS.filter(
+    (s) => Boolean(autoCompleted[s.id] || manualIds.includes(s.id))
+  ).length
+  const percent = Math.round((completedCount / ONBOARDING_STEPS.length) * 100)
+  const badge = getStatusBadgeLabel(subscription, trialDaysRemaining)
+  const workshopName = garage?.displayName || garage?.garageName || 'your workshop'
 
   return (
     <section
-      className="rounded-2xl p-6 bg-white dark:bg-[#14151D] border border-[#0213B2]/25 dark:border-[#60A5FA]/30 shadow-sm space-y-4"
+      className="rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#14151D] border border-slate-200 dark:border-[#282A3A] shadow-sm space-y-4"
       data-preserve-white="true"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-[#EEF2FF] dark:bg-[#1E293B] text-[#0213B2] dark:text-[#60A5FA] text-[11px] font-semibold">
-              Checklist bắt đầu nhanh • Còn {trialDaysRemaining} ngày dùng thử
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${badge.cls}`}>
+              {badge.text}
             </span>
-            <span className="text-xs font-bold text-[#0213B2] dark:text-[#60A5FA]">{percent}% hoàn thành</span>
+            <span className="text-xs font-mono font-bold text-[#0213B2] dark:text-[#60A5FA]">
+              {completedCount}/{ONBOARDING_STEPS.length} Completed ({percent}%)
+            </span>
           </div>
-          <h2 className="text-lg font-extrabold font-['Montserrat'] text-[#111827] dark:text-[#F8FAFC]">
-            Chào mừng {garage?.garageName || 'xưởng mới'} đến với VIRTUAL TUNE
+          <h2 className="text-lg font-extrabold font-['Montserrat'] text-[#111827] dark:text-[#F8FAFC] truncate">
+            Welcome {workshopName} to VIRTUAL TUNE
           </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Track your workspace setup. Completed steps update automatically as your workshop grows.
+          </p>
         </div>
 
         <button
           type="button"
           onClick={onDismiss}
-          className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white self-start sm:self-center cursor-pointer"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1E202C] self-start transition-colors cursor-pointer shrink-0"
         >
-          Đóng checklist
+          <span className="material-symbols-outlined text-sm">close</span>
+          <span>Dismiss</span>
         </button>
       </div>
 
       <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-[#282A3A] overflow-hidden">
         <div
-          className="h-full rounded-full bg-[#0213B2] dark:bg-[#60A5FA] transition-all"
+          className="h-full rounded-full bg-[#0213B2] transition-all duration-300"
           style={{ width: `${percent}%` }}
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-1">
         {ONBOARDING_STEPS.map((step) => {
-          const done = completedIds.includes(step.id)
+          const isAuto = Boolean(autoCompleted[step.id])
+          const done = isAuto || manualIds.includes(step.id)
           return (
             <div
               key={step.id}
-              className={`p-4 rounded-xl border transition-colors flex flex-col justify-between gap-3 ${
+              className={`p-4 rounded-xl border transition-all flex flex-col justify-between gap-3 ${
                 done
-                  ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800'
-                  : 'bg-slate-50 dark:bg-[#1B1D28] border-slate-200 dark:border-[#282A3A]'
+                  ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-800/70'
+                  : 'bg-slate-50 dark:bg-[#1B1D28] border-slate-200 dark:border-[#282A3A] hover:border-[#0213B2]/40'
               }`}
             >
               <div className="flex items-start gap-2.5">
                 <button
                   type="button"
                   onClick={() => toggleStep(step.id)}
-                  aria-label={`Đánh dấu hoàn thành: ${step.title}`}
-                  className="mt-0.5 text-[#0213B2] dark:text-[#60A5FA] cursor-pointer shrink-0"
+                  disabled={isAuto}
+                  aria-label={done ? `${step.title} completed` : `Mark ${step.title} as complete`}
+                  className={`mt-0.5 shrink-0 transition-colors ${
+                    done
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-[#0213B2] dark:text-[#60A5FA] cursor-pointer'
+                  } ${isAuto ? 'cursor-default' : ''}`}
                 >
                   <span className="material-symbols-outlined text-lg">
                     {done ? 'check_circle' : 'radio_button_unchecked'}
                   </span>
                 </button>
-                <div>
-                  <h3 className={`text-xs font-bold ${done ? 'line-through text-slate-400' : 'text-[#111827] dark:text-[#F8FAFC]'}`}>
-                    {step.title}
-                  </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <h3 className={`text-xs font-bold ${done ? 'text-emerald-900 dark:text-emerald-200' : 'text-[#111827] dark:text-[#F8FAFC]'}`}>
+                      {step.title}
+                    </h3>
+                    {done && (
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
+                        Done
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
                     {step.desc}
                   </p>
                 </div>
@@ -112,9 +235,13 @@ export default function OnboardingChecklistCard({ garage, trialDaysRemaining, on
               <button
                 type="button"
                 onClick={() => void navigate(step.path)}
-                className="text-xs font-semibold text-[#0213B2] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1 self-start cursor-pointer"
+                className={`text-xs font-semibold hover:underline inline-flex items-center gap-1 self-start cursor-pointer ${
+                  done
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : 'text-[#0213B2] dark:text-[#60A5FA]'
+                }`}
               >
-                <span>{step.cta}</span>
+                <span>{done ? 'View Settings' : step.cta}</span>
                 <span className="material-symbols-outlined text-sm">arrow_forward</span>
               </button>
             </div>

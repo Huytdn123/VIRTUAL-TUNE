@@ -9,9 +9,9 @@ const logoImg = '/images/logo.jpg'
 const IS_DEV_MODE = import.meta.env.DEV
 
 const DEMO_ACCOUNTS = [
-  { label: 'Garage Owner', username: 'admin_garage', password: 'password123' },
-  { label: 'Owner (Starter)', username: 'owner_starter', password: 'password123' },
-  { label: 'Owner (Business)', username: 'owner_business', password: 'password123' },
+  { label: 'Garage Owner (Starter)', username: 'owner_starter', password: 'password123' },
+  { label: 'Garage Owner (Pro)', username: 'admin_garage', password: 'password123' },
+  { label: 'Garage Owner (Business)', username: 'owner_business', password: 'password123' },
   { label: 'Lead Technician', username: 'tech_lead', password: 'password123' },
   { label: 'Sales Staff', username: 'sales_staff', password: 'password123' },
   { label: 'Tech Staff', username: 'tech_junior', password: 'password123' }
@@ -38,7 +38,7 @@ export default function LoginModal() {
     currentUser && garage?.logoUrl && !garage.logoUrl.endsWith('/images/logo.jpg')
   )
   const workshopDisplayName = currentUser ? (garage?.displayName || garage?.garageName) : null
-  const hidePlatformBrand = Boolean(currentUser && garage?.hidePlatformBrand)
+  const hidePlatformBrand = Boolean(currentUser && garage?.hidePlatformBrandAllowed && garage?.hidePlatformBrand)
 
   useEffect(() => {
     if (loginModalOpen) {

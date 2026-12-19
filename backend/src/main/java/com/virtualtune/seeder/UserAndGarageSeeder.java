@@ -69,7 +69,7 @@ public class UserAndGarageSeeder {
         Role staffRole = ensureRole("STAFF", "Sales & Technician Staff",
                 "3D consultation, CRM, quotation drafting within limit, work order updates", "#10B981",
                 filterPermissions(allPerms, Set.of(PERM_EXECUTE_WO, PERM_VALIDATE_FITMENT, PERM_CUSTOMIZE_3D, "REQUEST_QUOTE")));
-        Role guestRole = ensureRole("GUEST", "Guest Viewer",
+        ensureRole("GUEST", "Guest Viewer",
                 "View shared 3D build links without login", "#F59E0B",
                 filterPermissions(allPerms, Set.of(PERM_CUSTOMIZE_3D)));
 

@@ -17,7 +17,7 @@ public class VirtualTuneApplication {
         SpringApplication.run(VirtualTuneApplication.class, args);
         String activePort = System.getProperty("server.port", System.getenv().getOrDefault("PORT", System.getenv().getOrDefault("SERVER_PORT", "8080")));
         log.info(">>> Virtual Tune API: http://localhost:{}", activePort);
-        log.info(">>> Demo Accounts [Pass: password123]: admin | admin_garage | tech_lead | tech_junior | sales_staff");
+        log.info(">>> Demo Accounts [Pass: password123]: owner_starter | admin_garage (Pro) | owner_business | tech_lead | tech_junior | sales_staff");
     }
 
 }

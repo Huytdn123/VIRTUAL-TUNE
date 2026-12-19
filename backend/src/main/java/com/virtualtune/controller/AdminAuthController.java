@@ -32,7 +32,7 @@ public class AdminAuthController {
         return ResponseEntity.ok(emailVerificationService.adminVerifyUserManually(id));
     }
 
-    @GetMapping("/garages/summary")
+    @GetMapping("/garages/filter-options")
     public ResponseEntity<List<GarageBrandingDTO>> listGaragesForFilter() {
         List<GarageBrandingDTO> garages = garageRepository.findAll().stream()
                 .map(GarageBrandingDTO::fromEntity)

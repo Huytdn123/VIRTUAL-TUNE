@@ -247,6 +247,18 @@ export default function GarageProfilePage() {
       setForm(profileToFormState(updated))
       setNewServiceInput('')
       updateGarageBranding(updated)
+      const gid = updated?.garageId || profile?.garageId || 'default'
+      try {
+        localStorage.removeItem(`vt_profile_saved_${gid}`)
+        localStorage.setItem(`vt_profile_reset_${gid}`, '1')
+        const savedDone = JSON.parse(localStorage.getItem(`vt_onboarding_done_${gid}`) || '[]')
+        if (Array.isArray(savedDone)) {
+          localStorage.setItem(`vt_onboarding_done_${gid}`, JSON.stringify(savedDone.filter((x) => x !== 'profile')))
+        }
+      } catch {
+        // ignore storage errors
+      }
+      window.dispatchEvent(new Event('vt:garage-branding-updated'))
       setFeedback({
         type: 'success',
         message: `Workshop branding reset to platform defaults (${DEFAULT_PRIMARY_COLOR} & default emblem).`,
@@ -313,6 +325,14 @@ export default function GarageProfilePage() {
       setProfile(updated)
       setForm(profileToFormState(updated))
       updateGarageBranding(updated)
+      const gid = updated?.garageId || profile?.garageId || 'default'
+      try {
+        localStorage.removeItem(`vt_profile_reset_${gid}`)
+        localStorage.setItem(`vt_profile_saved_${gid}`, '1')
+      } catch {
+        // ignore storage errors
+      }
+      window.dispatchEvent(new Event('vt:garage-branding-updated'))
       setFeedback({ type: 'success', message: 'Workshop profile & white-label settings saved successfully.' })
     } catch (err) {
       const msg = err?.response?.data?.message || 'Failed to save workshop profile.'

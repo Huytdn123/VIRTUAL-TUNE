@@ -203,7 +203,7 @@ public class DataInitializer implements CommandLineRunner {
         Role garageOwnerRole = ensureRole("GARAGE_OWNER", "Garage Owner (B2B)", "Executive management, bay dispatch, quotation approvals, team administration", "#6091C3", allPermSet);
         Role techLeadRole = ensureRole("LEAD_TECHNICIAN", "Master Technician", "Work order execution, kinematic alignment, 3D CAD fitment & tolerance appraisal", "#10B981", techPermSet);
         Role staffRole = ensureRole("STAFF", "Sales & Technician Staff", "3D consultation, CRM, quotation drafting within limit, work order updates", "#10B981", staffPermSet);
-        Role guestRole = ensureRole("GUEST", "Guest Viewer", "View shared 3D build links without login", "#F59E0B", guestPermSet);
+        ensureRole("GUEST", "Guest Viewer", "View shared 3D build links without login", "#F59E0B", guestPermSet);
 
         String defaultBcrypt = passwordEncoder.encode(DEFAULT_PASSWORD);
         ensureDefaultUser(new SeedUserSpec(USER_ADMIN, ROLE_NAME_ADMIN, "admin@virtualtune.com", "+84 901 000 001", adminRole, garage, "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150", null), defaultBcrypt);
