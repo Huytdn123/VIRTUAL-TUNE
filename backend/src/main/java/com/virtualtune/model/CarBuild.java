@@ -1,5 +1,6 @@
 package com.virtualtune.model;
 
+import com.virtualtune.dto.GarageBrandingDTO;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -53,6 +54,9 @@ public class CarBuild {
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now(VN_ZONE);
 
+    @Transient
+    private GarageBrandingDTO garageBranding;
+
     public CarBuild() {
         // Default constructor for JPA
     }
@@ -95,4 +99,7 @@ public class CarBuild {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public GarageBrandingDTO getGarageBranding() { return garageBranding; }
+    public void setGarageBranding(GarageBrandingDTO garageBranding) { this.garageBranding = garageBranding; }
 }

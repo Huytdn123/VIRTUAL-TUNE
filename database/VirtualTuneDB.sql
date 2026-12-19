@@ -30,7 +30,8 @@ IF OBJECT_ID('dbo.role_permissions', 'U') IS NOT NULL DROP TABLE dbo.role_permis
 IF OBJECT_ID('dbo.permissions',      'U') IS NOT NULL DROP TABLE dbo.permissions;
 IF OBJECT_ID('dbo.users',            'U') IS NOT NULL DROP TABLE dbo.users;
 IF OBJECT_ID('dbo.roles',            'U') IS NOT NULL DROP TABLE dbo.roles;
-IF OBJECT_ID('dbo.garages',          'U') IS NOT NULL DROP TABLE dbo.garages;
+IF OBJECT_ID('dbo.GarageLogos',     'U') IS NOT NULL DROP TABLE dbo.GarageLogos;
+IF OBJECT_ID('dbo.garages',         'U') IS NOT NULL DROP TABLE dbo.garages;
 GO
 
 -- =========================================================================
@@ -52,7 +53,24 @@ CREATE TABLE dbo.garages (
     fitment_accuracy_rate DECIMAL(5,2)  DEFAULT 99.98,
     rating                DECIMAL(3,2)  DEFAULT 4.95,
     status                VARCHAR(20)   DEFAULT 'ACTIVE',
+    display_name          NVARCHAR(150),
+    logo_url              NVARCHAR(500),
+    primary_color         VARCHAR(20)   DEFAULT '#0213B2',
+    hide_platform_brand   BIT           DEFAULT 0,
+    description           NVARCHAR(600),
+    website               NVARCHAR(255),
+    working_hours         NVARCHAR(120),
+    services              NVARCHAR(MAX),
+    referral_code         VARCHAR(30)   UNIQUE,
     created_at            DATETIME2     DEFAULT SYSUTCDATETIME()
+);
+
+-- 3.1b GarageLogos (Isolated Binary Storage for Uploaded White-Label Logos)
+CREATE TABLE dbo.GarageLogos (
+    garage_id    INT            PRIMARY KEY,
+    logo_data    VARBINARY(MAX) NOT NULL,
+    content_type VARCHAR(60)    NOT NULL,
+    CONSTRAINT FK_garage_logos_garages FOREIGN KEY (garage_id) REFERENCES dbo.garages(garage_id) ON DELETE CASCADE
 );
 
 -- 3.2 Roles
@@ -260,11 +278,14 @@ GO
 
 -- 4.1 Garages
 SET IDENTITY_INSERT dbo.garages ON;
-INSERT INTO dbo.garages (garage_id, garage_code, garage_name, address, city, phone, email, total_bays, active_bays, monthly_revenue_vnd, fitment_accuracy_rate, rating, status)
-VALUES (1, 'GARAGE-SGN-01', 'AutoTune Saigon Performance Hub',
+INSERT INTO dbo.garages (garage_id, garage_code, garage_name, display_name, address, city, phone, email, total_bays, active_bays, monthly_revenue_vnd, fitment_accuracy_rate, rating, status, logo_url, primary_color, hide_platform_brand, working_hours, website, services, referral_code)
+VALUES (1, 'GARAGE-SGN-01', 'AutoTune Saigon Performance Hub', 'AutoTune Saigon Performance Hub',
         '12 Sala Boulevard, An Loi Dong, Thu Duc City',
         'Ho Chi Minh City', '+84 28 3888 9999', 'contact@autotune-saigon.vn',
-        4, 3, 845000000, 99.98, 4.95, 'ACTIVE');
+        4, 3, 845000000, 99.98, 4.95, 'ACTIVE', '/images/logo.jpg', '#0213B2', 0,
+        'Mon - Sat · 08:30 - 18:30', 'https://autotune-saigon.vn',
+        '["Body Modification & Carbon Aero","Forged Wheels & Kinematic Fitment","Big Brake Kit & Coilover Suspension","Matte PPF Wrap & Ceramic Protection"]',
+        'VT-SGN01');
 SET IDENTITY_INSERT dbo.garages OFF;
 
 -- 4.2 Roles

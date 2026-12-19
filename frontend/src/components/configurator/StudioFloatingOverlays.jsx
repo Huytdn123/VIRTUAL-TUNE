@@ -2,7 +2,7 @@ import React from 'react'
 
 /**
  * StudioFloatingOverlays - Lightweight edge HUD controls modeled after 3DTuning:
- * Top-Left Garage/Switcher/Specs pill, Top-Right Parts Used & Save/Quote actions,
+ * Top-Left Garage/Switcher/Specs pill + Workshop White-Label badge, Top-Right Parts Used & Save/Quote actions,
  * Left 4-Mode Dock, Right Action Toggles (Before/After, Auto-Cam, Lights, Spin, Snapshot, Reset).
  */
 export default function StudioFloatingOverlays({
@@ -11,6 +11,8 @@ export default function StudioFloatingOverlays({
   selectedModelId,
   onSelectModel,
   onNavigateCars,
+  workshopBranding = null,
+  isShareView = false,
   // Top-right manifest & actions
   totalEstimatedCost = 0,
   optionsTotal = 0,

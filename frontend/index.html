@@ -44,17 +44,17 @@
         theme: {
           extend: {
             "colors": {
-              /* Brand & Interactions */
-              "primary": "#0213B2",
-              "primary-hover": "#0115BC",
-              "primary-pressed": "#06169B",
-              "on-primary": "#FFFFFF",
+              /* Brand & Interactions (Dynamically bound via --vt-brand-* CSS vars) */
+              "primary": "var(--vt-brand-primary)",
+              "primary-hover": "var(--vt-brand-hover)",
+              "primary-pressed": "var(--vt-brand-pressed)",
+              "on-primary": "var(--vt-brand-contrast)",
               "primary-container": "#E8EDFF",
-              "on-primary-container": "#0213B2",
+              "on-primary-container": "var(--vt-brand-text-light)",
               "primary-fixed": "#E8EDFF",
               "primary-fixed-dim": "#C5D8FF",
-              "on-primary-fixed": "#0213B2",
-              "on-primary-fixed-variant": "#06169B",
+              "on-primary-fixed": "var(--vt-brand-text-light)",
+              "on-primary-fixed-variant": "var(--vt-brand-pressed)",
 
               /* Light Application Surfaces */
               "background": "#F3F5FA",

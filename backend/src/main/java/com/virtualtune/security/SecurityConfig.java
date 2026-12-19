@@ -127,6 +127,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/login", "/api/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/parts/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/cars/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/garage/*/logo", "/api/garage/plans").permitAll()
                         .requestMatchers("/api/builds/my", "/api/builds/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/builds/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/builds").permitAll()

@@ -1,7 +1,11 @@
 import React from 'react'
+import { resolveGarageAssetUrl } from '../../services/api'
+import { useTheme } from '../../contexts/ThemeContext'
+import { getContrastTextColor, getReadableBrandText } from '../../theme/brandTheme'
 
 /**
  * QuotationDetailCard - Quotation breakdown, materials, labor costs, and approval/dispatch actions
+ * Applies workshop White-label branding (WL-01 logo/name, WL-02 primary color, WL-03 hide platform brand).
  */
 export default function QuotationDetailCard({
   currentQuote,
@@ -20,13 +24,72 @@ export default function QuotationDetailCard({
     )
   }
 
+  const { isDark } = useTheme()
+  const brand = currentQuote.garageBranding
+  const brandColor = (brand?.whiteLabelColorAllowed && brand?.primaryColor) ? brand.primaryColor : '#0213B2'
+  const brandTextColor = getReadableBrandText(brandColor, isDark)
+  const badgeTextColor = getContrastTextColor(brandColor)
+  const brandName = brand?.displayName || currentQuote.garageName || 'Authorized Workshop'
+  const hidePlatformBrand = Boolean(brand?.hidePlatformBrand)
+  const logoSrc = resolveGarageAssetUrl(brand?.logoUrl)
+
   return (
     <div className="lg:col-span-8 space-y-6">
+      {/* White-Label Workshop Header Banner (WL-01..03) */}
+      <div
+        className="bg-white dark:bg-[#14151D] rounded-2xl p-4 sm:p-5 border border-[#CBD5E1] dark:border-[#282A3A] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden"
+        style={{ borderTopWidth: '4px', borderTopColor: brandColor }}
+        data-preserve-white="true"
+      >
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="h-11 max-w-[130px] shrink-0 flex items-center justify-center">
+            <img
+              src={logoSrc}
+              crossOrigin="anonymous"
+              alt={`${brandName} logo`}
+              className="max-h-full max-w-full object-contain rounded-lg"
+            />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="font-['Montserrat'] text-sm sm:text-base font-extrabold text-[#111827] dark:text-[#F8FAFC] uppercase tracking-tight truncate">
+                {brandName}
+              </h3>
+              {brand?.garageCode && (
+                <span
+                  className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold"
+                  style={{ backgroundColor: brandColor, color: badgeTextColor }}
+                >
+                  {brand.garageCode}
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] font-mono text-[#475569] dark:text-[#94A3B8] truncate mt-0.5">
+              {[brand?.address, brand?.city, brand?.phone].filter(Boolean).join(' • ') || 'Certified 3D Performance Quotation'}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {hidePlatformBrand ? (
+            <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold border border-slate-200 dark:border-[#282A3A] text-[#475569] dark:text-[#CBD5E1]">
+              Official Customer Quote
+            </span>
+          ) : (
+            <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-[#EEF2FF] dark:bg-[#1B1D28] border border-[#0213B2]/20 dark:border-[#60A5FA]/30 text-[#0213B2] dark:text-[#60A5FA]">
+              Powered by VIRTUAL TUNE
+            </span>
+          )}
+        </div>
+      </div>
+
       {/* Quotation Header & Actions Bar */}
       <div className="bg-[#E5E8F0] dark:bg-[#14151D] rounded-2xl p-5 border border-[#CBD5E1] dark:border-[#282A3A] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="font-mono text-sm font-bold text-[#0213B2] dark:text-[#60A5FA]">
+            <span
+              className="font-mono text-sm font-bold"
+              style={{ color: brandTextColor }}
+            >
               {currentQuote.quotationNumber}
             </span>
             {renderStatusBadge(currentQuote.status)}

@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
+import { resolveGarageAssetUrl } from '../services/api'
 
 const logoImg = '/images/logo.jpg'
 
@@ -9,11 +10,18 @@ const logoImg = '/images/logo.jpg'
  * No unnecessary role cards, technical labels, or intermediate confirmation screens.
  */
 export default function LoginModal() {
-  const { loginModalOpen, closeLoginModal, login } = useAuth()
+  const { loginModalOpen, closeLoginModal, login, currentUser, garage } = useAuth()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
+
+  const hasCustomGarageLogo = Boolean(
+    currentUser && garage?.logoUrl && !garage.logoUrl.endsWith('/images/logo.jpg')
+  )
+  const workshopDisplayName = currentUser ? (garage?.displayName || garage?.garageName) : null
+  const hidePlatformBrand = Boolean(currentUser && garage?.hidePlatformBrand)
+  const showHeaderLogo = hasCustomGarageLogo || !hidePlatformBrand
 
   if (!loginModalOpen) return null
 
@@ -41,13 +49,13 @@ export default function LoginModal() {
   }
 
   return (
-    <div 
+    <div
       className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150 select-none"
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose()
       }}
     >
-      <div 
+      <div
         data-preserve-white="true"
         className="relative w-full max-w-md rounded-2xl overflow-hidden shadow-2xl bg-white dark:bg-[#14151D] border border-slate-200 dark:border-[#282A3A] transition-all"
         style={{
@@ -55,22 +63,38 @@ export default function LoginModal() {
         }}
       >
         {/* Header */}
-        <div 
-          className="px-6 py-4 border-b flex items-center justify-between text-white"
-          style={{ backgroundColor: '#0213B2', borderColor: 'rgba(255, 255, 255, 0.15)' }}
+        <div
+          className="px-6 py-4 border-b flex items-center justify-between"
+          style={{
+            backgroundColor: 'var(--vt-brand-primary)',
+            color: 'var(--vt-brand-contrast)',
+            borderColor: 'var(--vt-brand-nav-divider)',
+          }}
         >
           <div className="flex items-center gap-3">
-            <img 
-              src={logoImg} 
-              alt="Virtual Tune" 
-              className="h-8 w-auto object-contain rounded"
-            />
-            <div className="border-l border-white/20 pl-3">
+            {hasCustomGarageLogo ? (
+              <img
+                src={resolveGarageAssetUrl(garage.logoUrl)}
+                crossOrigin="anonymous"
+                alt={`${workshopDisplayName || 'Workshop'} Logo`}
+                className="h-9 max-w-[140px] w-auto object-contain rounded"
+              />
+            ) : !hidePlatformBrand ? (
+              <img
+                src={logoImg}
+                alt="Virtual Tune"
+                className="h-8 w-auto object-contain rounded"
+              />
+            ) : null}
+            <div
+              className={showHeaderLogo ? 'pl-3' : ''}
+              style={showHeaderLogo ? { borderLeft: '1px solid var(--vt-brand-nav-divider)' } : undefined}
+            >
               <h2 className="text-sm font-bold font-['Montserrat'] tracking-tight">
                 Sign In
               </h2>
-              <p className="text-[11px] text-white/80">
-                Virtual Tune Platform
+              <p className="text-[11px] opacity-80">
+                {workshopDisplayName || 'Virtual Tune Platform'}
               </p>
             </div>
           </div>
@@ -78,7 +102,8 @@ export default function LoginModal() {
           <button
             type="button"
             onClick={handleClose}
-            className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg opacity-75 hover:opacity-100 hover:bg-black/10 transition-colors cursor-pointer"
+            style={{ color: 'var(--vt-brand-contrast)' }}
             aria-label="Close"
           >
             <span className="material-symbols-outlined text-xl">close</span>
@@ -132,7 +157,7 @@ export default function LoginModal() {
               />
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
-              Demo accounts: <span className="font-mono font-medium text-slate-700 dark:text-slate-300">admin_garage, tech_lead, customer_vip</span> (pwd: <span className="font-mono">password123</span>)
+              Demo accounts: <span className="font-mono font-medium text-slate-700 dark:text-slate-300">admin_garage, tech_lead, customer_vip, owner_starter, owner_business</span> (pwd: <span className="font-mono">password123</span>)
             </p>
           </div>
 

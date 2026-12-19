@@ -284,6 +284,37 @@ export const garageApi = {
       }
       throw err
     }
+  },
+  getProfile: async (garageId) => {
+    const res = await client.get('/garage/profile', {
+      params: garageId ? { garageId } : undefined
+    })
+    return res.data
+  },
+  updateProfile: async (payload, garageId) => {
+    const res = await client.put('/garage/profile', payload, {
+      params: garageId ? { garageId } : undefined
+    })
+    return res.data
+  },
+  uploadLogo: async (file, garageId) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    const res = await client.post('/garage/logo', formData, {
+      params: garageId ? { garageId } : undefined,
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+    return res.data
+  },
+  removeLogo: async (garageId) => {
+    const res = await client.delete('/garage/logo', {
+      params: garageId ? { garageId } : undefined
+    })
+    return res.data
+  },
+  getPlans: async () => {
+    const res = await client.get('/garage/plans')
+    return Array.isArray(res.data) ? res.data : []
   }
 }
 
@@ -441,6 +472,17 @@ export const userApi = {
     const res = await client.post('/user/change-password', data)
     return res.data
   }
+}
+
+export function resolveGarageAssetUrl(url) {
+  if (!url) return '/images/logo.jpg'
+  if (/^(https?:|data:|blob:)/i.test(url)) return url
+  if (url.startsWith('/api/')) {
+    const rawOrigin = API_BASE.endsWith('/api') ? API_BASE.slice(0, -4) : API_BASE
+    const cleanOrigin = (rawOrigin || '').replace(/\/+$/, '')
+    return cleanOrigin ? `${cleanOrigin}${url}` : url
+  }
+  return url
 }
 
 export default client

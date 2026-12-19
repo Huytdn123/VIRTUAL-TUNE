@@ -1,5 +1,6 @@
 package com.virtualtune.config;
 
+import com.virtualtune.dto.GarageBrandingDTO;
 import com.virtualtune.model.Car;
 import com.virtualtune.model.Garage;
 import com.virtualtune.model.Part;
@@ -53,6 +54,8 @@ public class DataInitializer implements CommandLineRunner {
     private static final String USER_TECH_LEAD = "tech_lead";
     private static final String USER_CUSTOMER_VIP = "customer_vip";
     private static final String USER_TECH_JUNIOR = "tech_junior";
+    private static final String USER_OWNER_STARTER = "owner_starter";
+    private static final String USER_OWNER_BUSINESS = "owner_business";
 
     private static final String ROLE_NAME_ADMIN = "System Administrator";
 
@@ -207,6 +210,7 @@ public class DataInitializer implements CommandLineRunner {
         ensureDefaultUser(new SeedUserSpec(USER_TECH_LEAD, "Long Nguyen", "long.tech@autotune-saigon.vn", "+84 912 345 678", techLeadRole, garage, "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150"), defaultBcrypt);
         ensureDefaultUser(new SeedUserSpec(USER_CUSTOMER_VIP, "Khoi Dang", "khoi.dang@gmail.com", "+84 988 776 655", guestRole, null, "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150"), defaultBcrypt);
         ensureDefaultUser(new SeedUserSpec(USER_TECH_JUNIOR, "Duc Vu", "duc.vu@autotune-saigon.vn", "+84 933 889 900", staffRole, garage, "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=150"), defaultBcrypt);
+        seedTierDemoGaragesAndOwners(garageOwnerRole, defaultBcrypt);
 
         ensureInitialParts();
     }
@@ -246,10 +250,110 @@ public class DataInitializer implements CommandLineRunner {
             g.setStatus(STATUS_ACTIVE);
             g.setLogoUrl("/images/logo.jpg");
             g.setPrimaryColor("#0213B2");
+            g.setHidePlatformBrand(false);
+            g.setWorkingHours("Mon - Sat · 08:30 - 18:30");
+            g.setWebsite("https://autotune-saigon.vn");
+            g.setDescription("TÜV-aligned 3D CAD customization hub specializing in exotic aerodynamics, forged wheel fitment, and motorsport braking systems.");
+            g.setServices(GarageBrandingDTO.serializeServices(List.of(
+                    "Body Modification & Carbon Aero",
+                    "Forged Wheels & Kinematic Fitment",
+                    "Big Brake Kit & Coilover Suspension",
+                    "Matte PPF Wrap & Ceramic Protection"
+            )));
             g.setReferralCode("VT-SGN01");
             return garageRepository.save(g);
         }
-        return garageRepository.findAll().get(0);
+        Garage existing = garageRepository.findAll().get(0);
+        if (existing.getServices() == null || existing.getServices().isBlank()) {
+            existing.setWorkingHours("Mon - Sat · 08:30 - 18:30");
+            existing.setWebsite("https://autotune-saigon.vn");
+            existing.setDescription("TÜV-aligned 3D CAD customization hub specializing in exotic aerodynamics, forged wheel fitment, and motorsport braking systems.");
+            existing.setServices(GarageBrandingDTO.serializeServices(List.of(
+                    "Body Modification & Carbon Aero",
+                    "Forged Wheels & Kinematic Fitment",
+                    "Big Brake Kit & Coilover Suspension",
+                    "Matte PPF Wrap & Ceramic Protection"
+            )));
+            existing = garageRepository.save(existing);
+        }
+        return existing;
+    }
+
+    private void seedTierDemoGaragesAndOwners(Role garageOwnerRole, String defaultBcrypt) {
+        Garage starterGarage = garageRepository.findByGarageCode("GARAGE-HN-02").orElseGet(() -> {
+            Garage g = new Garage(
+                    "GARAGE-HN-02",
+                    "Hanoi Apex Tuning",
+                    "88 Le Van Luong, Thanh Xuan District",
+                    "Hanoi",
+                    "+84 24 3999 8888",
+                    "contact@hanoiapex.vn"
+            );
+            g.setTotalBays(2);
+            g.setActiveBays(2);
+            g.setMonthlyRevenueVnd(310000000L);
+            g.setFitmentAccuracyRate(new BigDecimal("99.40"));
+            g.setRating(new BigDecimal("4.85"));
+            g.setStatus(STATUS_ACTIVE);
+            g.setLogoUrl("/images/logo.jpg");
+            g.setPrimaryColor("#0213B2");
+            g.setHidePlatformBrand(false);
+            g.setWorkingHours("Mon - Sat · 09:00 - 18:00");
+            g.setDescription("Performance exhaust, street wheel fitment, and street coilover workshop.");
+            g.setServices(GarageBrandingDTO.serializeServices(List.of(
+                    "Street Wheel & Tire Fitment",
+                    "Titanium Exhaust Installation",
+                    "Coilover & Alignment Setup"
+            )));
+            g.setReferralCode("VT-HN02");
+            return garageRepository.save(g);
+        });
+        ensureGaragePlanSubscription(starterGarage, "STARTER", "ACTIVE", 30);
+        ensureDefaultUser(new SeedUserSpec(USER_OWNER_STARTER, "Minh Pham", "owner.starter@hanoiapex.vn", "+84 911 222 333", garageOwnerRole, starterGarage, "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150"), defaultBcrypt);
+
+        Garage businessGarage = garageRepository.findByGarageCode("GARAGE-DN-03").orElseGet(() -> {
+            Garage g = new Garage(
+                    "GARAGE-DN-03",
+                    "Danang Carbon Lab",
+                    "45 Nguyen Van Linh, Hai Chau District",
+                    "Da Nang",
+                    "+84 236 3777 666",
+                    "studio@danangcarbon.vn"
+            );
+            g.setTotalBays(8);
+            g.setActiveBays(6);
+            g.setMonthlyRevenueVnd(1450000000L);
+            g.setFitmentAccuracyRate(new BigDecimal("99.99"));
+            g.setRating(new BigDecimal("4.98"));
+            g.setStatus(STATUS_ACTIVE);
+            g.setLogoUrl("/images/logo.jpg");
+            g.setPrimaryColor("#B91C1C");
+            g.setHidePlatformBrand(true);
+            g.setWorkingHours("Mon - Sun · 08:00 - 19:30");
+            g.setWebsite("https://danangcarbon.vn");
+            g.setDescription("Enterprise bespoke supercar carbon studio with white-label 3D consultation lounges.");
+            g.setServices(GarageBrandingDTO.serializeServices(List.of(
+                    "Dry Carbon Widebody & Aero",
+                    "Carbon Ceramic Brake Upgrades",
+                    "Track Telemetry & Stance Calibration",
+                    "Stealth Matte PPF & Detailing"
+            )));
+            g.setReferralCode("VT-DN03");
+            return garageRepository.save(g);
+        });
+        ensureGaragePlanSubscription(businessGarage, "BUSINESS", "ACTIVE", 30);
+        ensureDefaultUser(new SeedUserSpec(USER_OWNER_BUSINESS, "Khoa Vo", "owner.business@danangcarbon.vn", "+84 905 555 888", garageOwnerRole, businessGarage, "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=150"), defaultBcrypt);
+    }
+
+    private void ensureGaragePlanSubscription(Garage garage, String planCode, String status, int durationDays) {
+        if (garage == null) return;
+        if (subscriptionRepository.findTopByGarage_GarageIdOrderByCreatedAtDesc(garage.getGarageId()).isPresent()) {
+            return;
+        }
+        planRepository.findByCodeIgnoreCase(planCode).ifPresent(plan -> {
+            LocalDateTime now = LocalDateTime.now(APP_ZONE);
+            subscriptionRepository.save(new Subscription(garage, plan, "MONTHLY", status, now, now.plusDays(durationDays)));
+        });
     }
 
     private void ensureDefaultSubscription(Garage garage) {
@@ -302,7 +406,8 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void ensureDefaultUser(SeedUserSpec spec, String passwordHash) {
-        if (userRepository.findByUsername(spec.username()).isEmpty()) {
+        if (userRepository.findByUsername(spec.username()).isEmpty()
+                && !userRepository.existsByEmail(spec.email())) {
             userRepository.save(new User(
                     null, spec.username(), passwordHash, spec.fullName(), spec.email(),
                     spec.phone(), spec.role(), spec.garage(), spec.avatarUrl(), STATUS_ACTIVE
@@ -335,7 +440,9 @@ public class DataInitializer implements CommandLineRunner {
                 USER_ADMIN_GARAGE, "Tuan Tran",
                 USER_TECH_LEAD, "Long Nguyen",
                 USER_CUSTOMER_VIP, "Khoi Dang",
-                USER_TECH_JUNIOR, "Duc Vu"
+                USER_TECH_JUNIOR, "Duc Vu",
+                USER_OWNER_STARTER, "Minh Pham",
+                USER_OWNER_BUSINESS, "Khoa Vo"
         );
 
         englishNames.forEach((username, cleanName) ->

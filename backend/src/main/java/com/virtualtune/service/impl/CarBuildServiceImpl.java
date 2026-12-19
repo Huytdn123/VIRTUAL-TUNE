@@ -1,6 +1,8 @@
 package com.virtualtune.service.impl;
 
 import com.virtualtune.dto.CreateBuildRequest;
+import com.virtualtune.dto.GarageBrandingDTO;
+import com.virtualtune.dto.SubscriptionInfoDTO;
 import com.virtualtune.exception.ForbiddenException;
 import com.virtualtune.exception.ResourceNotFoundException;
 import com.virtualtune.model.Car;
@@ -11,6 +13,7 @@ import com.virtualtune.repository.CarRepository;
 import com.virtualtune.repository.UserRepository;
 import com.virtualtune.security.SecurityUtils;
 import com.virtualtune.service.CarBuildService;
+import com.virtualtune.service.SubscriptionService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,14 +46,17 @@ public class CarBuildServiceImpl implements CarBuildService {
     private final CarBuildRepository carBuildRepository;
     private final CarRepository carRepository;
     private final UserRepository userRepository;
+    private final SubscriptionService subscriptionService;
     private final SecureRandom random = new SecureRandom();
 
     public CarBuildServiceImpl(CarBuildRepository carBuildRepository,
                                CarRepository carRepository,
-                               UserRepository userRepository) {
+                               UserRepository userRepository,
+                               SubscriptionService subscriptionService) {
         this.carBuildRepository = carBuildRepository;
         this.carRepository = carRepository;
         this.userRepository = userRepository;
+        this.subscriptionService = subscriptionService;
     }
 
     @Override
@@ -68,7 +74,7 @@ public class CarBuildServiceImpl implements CarBuildService {
                     car.getSlug(), targetBody, targetRim, targetGlass, user, request.getBuildName()
             );
             if (reusable != null) {
-                return reusable;
+                return enrichBranding(reusable);
             }
         }
 
@@ -88,7 +94,7 @@ public class CarBuildServiceImpl implements CarBuildService {
         );
         build.setCreatedAt(LocalDateTime.now(APP_ZONE));
 
-        return carBuildRepository.save(build);
+        return enrichBranding(carBuildRepository.save(build));
     }
 
     private Car resolveTargetCar(String requestedSlug) {
@@ -149,21 +155,24 @@ public class CarBuildServiceImpl implements CarBuildService {
     @Override
     @Transactional(readOnly = true)
     public CarBuild getBuildByShareCode(String shareCode) {
-        return carBuildRepository.findByShareCode(shareCode)
+        CarBuild build = carBuildRepository.findByShareCode(shareCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Build not found for share code: " + shareCode));
+        return enrichBranding(build);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<CarBuild> getRecentBuilds() {
+        List<CarBuild> list;
         if (SecurityUtils.isAdmin()) {
-            return carBuildRepository.findTop10ByOrderByCreatedAtDesc();
+            list = carBuildRepository.findTop10ByOrderByCreatedAtDesc();
+        } else {
+            Integer garageId = SecurityUtils.getCurrentGarageId();
+            list = garageId != null
+                    ? carBuildRepository.findTop10ByGarage_GarageIdOrderByCreatedAtDesc(garageId)
+                    : carBuildRepository.findTop10ByGarageIsNullOrderByCreatedAtDesc();
         }
-        Integer garageId = SecurityUtils.getCurrentGarageId();
-        if (garageId != null) {
-            return carBuildRepository.findTop10ByGarage_GarageIdOrderByCreatedAtDesc(garageId);
-        }
-        return carBuildRepository.findTop10ByGarageIsNullOrderByCreatedAtDesc();
+        return enrichBrandingList(list);
     }
 
     @Override
@@ -171,7 +180,7 @@ public class CarBuildServiceImpl implements CarBuildService {
     public List<CarBuild> getUserBuilds(String username) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + username));
-        return carBuildRepository.findByUser_UserIdOrderByCreatedAtDesc(user.getUserId());
+        return enrichBrandingList(carBuildRepository.findByUser_UserIdOrderByCreatedAtDesc(user.getUserId()));
     }
 
     @Override
@@ -196,7 +205,7 @@ public class CarBuildServiceImpl implements CarBuildService {
             build.setBuildName(newName.trim());
         }
 
-        return carBuildRepository.save(build);
+        return enrichBranding(carBuildRepository.save(build));
     }
 
     private void verifyBuildOwnership(CarBuild build, String username, boolean isAdminOrGarageOwner, String action) {
@@ -247,7 +256,21 @@ public class CarBuildServiceImpl implements CarBuildService {
         cloned.setTotalEstimatedCost(existing.getTotalEstimatedCost());
         cloned.setCreatedAt(LocalDateTime.now(APP_ZONE));
 
-        return carBuildRepository.save(cloned);
+        return enrichBranding(carBuildRepository.save(cloned));
+    }
+
+    private CarBuild enrichBranding(CarBuild build) {
+        if (build != null && build.getGarage() != null) {
+            Integer gId = build.getGarage().getGarageId();
+            SubscriptionInfoDTO sub = gId != null ? subscriptionService.getSubscriptionInfo(gId) : null;
+            build.setGarageBranding(GarageBrandingDTO.fromEntity(build.getGarage(), sub));
+        }
+        return build;
+    }
+
+    private List<CarBuild> enrichBrandingList(List<CarBuild> builds) {
+        builds.forEach(this::enrichBranding);
+        return builds;
     }
 
     private String generateUniqueShareCode(String carSlug) {

@@ -196,7 +196,9 @@ public class AuthServiceImpl implements AuthService {
     private UserDTO buildUserDtoWithSubscription(User user, Integer garageId) {
         UserDTO dto = UserDTO.fromEntity(user);
         if (garageId != null) {
-            dto.setSubscription(subscriptionService.getSubscriptionInfo(garageId));
+            SubscriptionInfoDTO subInfo = subscriptionService.getSubscriptionInfo(garageId);
+            dto.setSubscription(subInfo);
+            dto.setGarage(GarageBrandingDTO.fromEntity(user.getGarage(), subInfo));
         }
         return dto;
     }

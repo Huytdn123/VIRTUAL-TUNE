@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react'
 import { authApi } from '../services/api'
+import { DEFAULT_BRAND_PRIMARY, applyBrandThemeToDocument } from '../theme/brandTheme'
 
 const AuthContext = createContext(null)
 
@@ -105,8 +106,54 @@ export function AuthProvider({ children }) {
     localStorage.setItem('vt_auth_user', JSON.stringify(updatedUser))
   }, [])
 
+  const updateGarageBranding = useCallback((profileData) => {
+    if (!profileData) return
+    setCurrentUser((prev) => {
+      if (!prev) return prev
+      const nextGarage = {
+        ...(prev.garage || {}),
+        garageId: profileData.garageId ?? prev.garage?.garageId,
+        garageCode: profileData.garageCode ?? prev.garage?.garageCode,
+        garageName: profileData.garageName ?? prev.garage?.garageName,
+        displayName: profileData.displayName ?? profileData.garageName ?? prev.garage?.displayName,
+        logoUrl: profileData.logoUrl ?? prev.garage?.logoUrl,
+        primaryColor: profileData.primaryColor ?? prev.garage?.primaryColor,
+        hidePlatformBrand: Boolean(profileData.hidePlatformBrand),
+        whiteLabelColorAllowed: profileData.subscription?.whiteLabelColor ?? prev.garage?.whiteLabelColorAllowed,
+        whiteLabelLogoAllowed: profileData.subscription?.whiteLabelLogo ?? prev.garage?.whiteLabelLogoAllowed,
+        hidePlatformBrandAllowed: profileData.subscription?.hidePlatformBrand ?? prev.garage?.hidePlatformBrandAllowed,
+        address: profileData.address ?? prev.garage?.address,
+        city: profileData.city ?? prev.garage?.city,
+        phone: profileData.phone ?? prev.garage?.phone,
+        email: profileData.email ?? prev.garage?.email,
+        website: profileData.website ?? prev.garage?.website,
+        workingHours: profileData.workingHours ?? prev.garage?.workingHours,
+        description: profileData.description ?? prev.garage?.description,
+        services: Array.isArray(profileData.services) ? profileData.services : (prev.garage?.services || []),
+      }
+      const nextUser = {
+        ...prev,
+        garageName: nextGarage.garageName || prev.garageName,
+        garage: nextGarage,
+        subscription: profileData.subscription || prev.subscription,
+      }
+      localStorage.setItem('vt_auth_user', JSON.stringify(nextUser))
+      return nextUser
+    })
+  }, [])
+
   const garage = currentUser?.garage || null
   const subscription = currentUser?.subscription || null
+
+  useEffect(() => {
+    const colorAllowed = Boolean(
+      garage?.whiteLabelColorAllowed ?? subscription?.whiteLabelColor
+    )
+    const activeBrandHex = colorAllowed && garage?.primaryColor
+      ? garage.primaryColor
+      : DEFAULT_BRAND_PRIMARY
+    applyBrandThemeToDocument(activeBrandHex)
+  }, [garage?.whiteLabelColorAllowed, garage?.primaryColor, subscription?.whiteLabelColor])
   const role = currentUser?.role || 'GUEST'
   const isAuthenticated = Boolean(currentUser && token)
   const isTrial = subscription?.effectiveStatus === 'TRIAL'
@@ -150,6 +197,7 @@ export function AuthProvider({ children }) {
     login,
     logout,
     updateCurrentUser,
+    updateGarageBranding,
     loginModalOpen,
     setLoginModalOpen,
     openLoginModal,
@@ -169,6 +217,7 @@ export function AuthProvider({ children }) {
     login,
     logout,
     updateCurrentUser,
+    updateGarageBranding,
     loginModalOpen,
     openLoginModal,
     closeLoginModal
