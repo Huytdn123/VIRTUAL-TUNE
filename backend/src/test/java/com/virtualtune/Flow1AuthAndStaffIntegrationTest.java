@@ -20,7 +20,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.net.URI;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -343,7 +342,7 @@ public class Flow1AuthAndStaffIntegrationTest {
         Integer garageId = JsonPath.read(meRes.getResponse().getContentAsString(), "$.garageId");
 
         // Switch garage to STARTER plan (maxUsers = 5) to test seat limit cleanly
-        Garage garage = garageRepository.findById(garageId).orElseThrow();
+        garageRepository.findById(garageId).orElseThrow();
         Plan starterPlan = planRepository.findByCodeIgnoreCase("STARTER").orElseThrow();
         Subscription sub = subscriptionRepository.findTopByGarage_GarageIdOrderByCreatedAtDesc(garageId).orElseThrow();
         sub.setPlan(starterPlan);

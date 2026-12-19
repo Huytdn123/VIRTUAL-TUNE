@@ -6,7 +6,8 @@ import { authInputClass, AuthFieldError } from './auth/AuthSplitLayout'
 import { getEnglishCodeMessage } from '../utils/authErrorMessages'
 
 const logoImg = '/images/logo.jpg'
-const IS_DEV_MODE = import.meta.env.DEV
+const SHOW_DEMO_ACCOUNTS =
+  import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS === 'true'
 
 const DEMO_ACCOUNTS = [
   { label: 'Garage Owner (Starter)', username: 'owner_starter', password: 'password123' },
@@ -271,7 +272,7 @@ export default function LoginModal() {
               <span>Remember me</span>
             </label>
 
-            {IS_DEV_MODE && (
+            {SHOW_DEMO_ACCOUNTS && (
               <button
                 type="button"
                 onClick={() => setShowDemoAccounts((prev) => !prev)}
@@ -282,7 +283,7 @@ export default function LoginModal() {
             )}
           </div>
 
-          {IS_DEV_MODE && showDemoAccounts && (
+          {SHOW_DEMO_ACCOUNTS && showDemoAccounts && (
             <div className="flex flex-wrap gap-1.5 p-2.5 rounded-[12px] bg-[#1B1E2E] border border-white/15">
               {DEMO_ACCOUNTS.map((acc) => (
                 <button
