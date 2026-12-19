@@ -9,4 +9,6 @@ import java.util.Optional;
 @Repository
 public interface CarRepository extends JpaRepository<Car, Long> {
     Optional<Car> findBySlug(String slug);
+    Optional<Car> findBySlugIgnoreCase(String slug);
+    boolean existsBySlugIgnoreCase(String slug);
 }

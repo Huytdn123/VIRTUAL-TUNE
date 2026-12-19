@@ -26,6 +26,7 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import AcceptInvitePage from './pages/AcceptInvitePage'
 import AdminOverviewPage from './pages/AdminOverviewPage'
+import AdminPage from './pages/AdminPage'
 
 const GLOBAL_ROUTE_RULES = [
   { path: '/configurator', keywords: ['try configurator', 'cad configurator', 'launch 3d', 'start customizing', '3d config', 'cad staging', '3d studio'] },
@@ -254,6 +255,14 @@ function InteractiveAppWrapper() {
                   <AccountPage />
                 </ProtectedRoute>
               } 
+            />
+            <Route
+              path="/admin/platform"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminPage />
+                </ProtectedRoute>
+              }
             />
 
             {/* Legacy & Shortcut Aliases */}
