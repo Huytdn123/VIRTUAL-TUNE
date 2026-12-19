@@ -15,11 +15,11 @@ export function useVehicleMaterials({
   const bodyMaterial = useMemo(() => new THREE.MeshPhysicalMaterial({
     name: 'custom_body_paint',
     color: new THREE.Color(bodyColor),
-    metalness: 0.65,
-    roughness: 0.28,
+    metalness: 0.55,
+    roughness: 0.30,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
-    envMapIntensity: 1.4,
+    clearcoatRoughness: 0.08,
+    envMapIntensity: 0.9,
   }), [])
 
   // Wheel Rims & Metal Trim Material
@@ -36,11 +36,11 @@ export function useVehicleMaterials({
     name: 'custom_automotive_glass',
     color: new THREE.Color(glassColor || '#141c24'),
     metalness: 0.1,
-    roughness: 0.04,
+    roughness: 0.06,
     transparent: true,
     opacity: 0.42,
     depthWrite: false,
-    envMapIntensity: 1.8,
+    envMapIntensity: 1.2,
     ior: 1.52,
   }), [])
 
@@ -66,15 +66,20 @@ export function useVehicleMaterials({
   useEffect(() => {
     const c = new THREE.Color(bodyColor)
     bodyMaterial.color.copy(c)
-    // Automotive paint finish tuning: light/white coats get refined specular balance for rich pearl gloss
-    const luminance = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
-    if (luminance > 0.82) {
-      bodyMaterial.metalness = 0.35
-      bodyMaterial.roughness = 0.22
-    } else {
-      bodyMaterial.metalness = 0.65
-      bodyMaterial.roughness = 0.28
-    }
+
+    // Adaptive paint finish: dark coats (black, navy...) are almost pure reflection, so harsh studio
+    // highlights wash the colour out. Lower metalness and soften the clearcoat so the paint colour
+    // stays readable, while light coats keep a crisp pearl gloss.
+    const { l: lightness } = c.getHSL({ h: 0, s: 0, l: 0 })
+    const dark = THREE.MathUtils.clamp((0.35 - lightness) / 0.35, 0, 1)
+    const light = THREE.MathUtils.clamp((lightness - 0.7) / 0.3, 0, 1)
+    const mix = (mid, darkVal, lightVal) =>
+      mid + (darkVal - mid) * dark + (lightVal - mid) * light
+
+    bodyMaterial.metalness = mix(0.55, 0.12, 0.30)
+    bodyMaterial.roughness = mix(0.30, 0.42, 0.24)
+    bodyMaterial.clearcoat = 1.0
+    bodyMaterial.clearcoatRoughness = mix(0.08, 0.16, 0.06)
     bodyMaterial.needsUpdate = true
   }, [bodyColor, bodyMaterial])
 

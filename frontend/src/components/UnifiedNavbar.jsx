@@ -576,7 +576,7 @@ function MobileNavDrawer({ filteredGroups, currentPath, currentUser, role, isDar
 export default function UnifiedNavbar() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { currentUser, role, logout, setLoginModalOpen } = useAuth()
+  const { currentUser, role, logout } = useAuth()
   const { isDark } = useTheme()
   const [activeDropdown, setActiveDropdown] = useState(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -606,7 +606,7 @@ export default function UnifiedNavbar() {
   const handleCartClick = () => {
     setMobileMenuOpen(false)
     if (!currentUser) {
-      setLoginModalOpen(true)
+      void navigate('/login', { state: { from: '/cart' } })
       return
     }
     void navigate('/cart')
@@ -709,11 +709,11 @@ export default function UnifiedNavbar() {
               onClose={() => setUserMenuOpen(false)}
               onSwitchPersona={() => {
                 setUserMenuOpen(false)
-                setLoginModalOpen(true)
+                void logout().then(() => navigate('/login'))
               }}
               onLogout={() => {
                 setUserMenuOpen(false)
-                logout()
+                void logout().then(() => navigate('/login'))
               }}
             />
           ) : (

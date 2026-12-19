@@ -13,6 +13,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.stream.Collectors;
 
+@SuppressWarnings("unused")
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -20,6 +21,15 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleBadRequest(BadRequestException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "BAD_REQUEST", ex.getMessage()));
+    }
+
+    @ExceptionHandler(ApiBusinessException.class)
+    public ResponseEntity<ErrorResponse> handleApiBusinessException(ApiBusinessException ex) {
+        ErrorResponse body = new ErrorResponse(ex.getHttpStatus().value(), ex.getErrorCode(), ex.getMessage());
+        body.setRetryAfterSeconds(ex.getRetryAfterSeconds());
+        body.setFailedAttempts(ex.getFailedAttempts());
+        body.setEmail(ex.getEmail());
+        return ResponseEntity.status(ex.getHttpStatus()).body(body);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -43,10 +53,19 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(HttpStatus.FORBIDDEN.value(), ex.getErrorCode(), ex.getMessage()));
     }
 
-    @ExceptionHandler({ForbiddenException.class, AccessDeniedException.class})
-    public ResponseEntity<ErrorResponse> handleForbidden(Exception ex) {
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<ErrorResponse> handleCustomForbidden(ForbiddenException ex) {
+        String message = (ex.getMessage() != null && !ex.getMessage().isBlank())
+                ? ex.getMessage()
+                : "You do not have permission to access this resource";
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .body(new ErrorResponse(HttpStatus.FORBIDDEN.value(), "FORBIDDEN", 
+                .body(new ErrorResponse(HttpStatus.FORBIDDEN.value(), "FORBIDDEN", message));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ErrorResponse(HttpStatus.FORBIDDEN.value(), "FORBIDDEN",
                         "You do not have permission to access this resource"));
     }
 

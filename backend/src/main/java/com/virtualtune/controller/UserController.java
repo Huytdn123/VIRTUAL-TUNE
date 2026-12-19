@@ -46,7 +46,20 @@ public class UserController {
         userService.changePassword(authentication.getName(), request);
         return ResponseEntity.ok(Map.of(
                 "success", true,
-                "message", "Password changed successfully"
+                "signedOutAllSessions", true,
+                "message", "Đã đổi mật khẩu thành công. Mọi phiên đăng nhập đã được đăng xuất."
+        ));
+    }
+
+    @PostMapping("/logout-all")
+    public ResponseEntity<Map<String, Object>> logoutAllDevices(Authentication authentication) {
+        if (authentication == null) {
+            return ResponseEntity.status(401).build();
+        }
+        userService.logoutAllDevices(authentication.getName());
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "message", "Đã đăng xuất khỏi tất cả thiết bị."
         ));
     }
 }

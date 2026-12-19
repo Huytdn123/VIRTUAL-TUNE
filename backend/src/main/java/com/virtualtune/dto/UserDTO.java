@@ -1,9 +1,17 @@
 package com.virtualtune.dto;
 
 import com.virtualtune.model.User;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+@Getter
+@Setter
+@NoArgsConstructor
 public class UserDTO {
     private Long id;
     private String username;
@@ -11,17 +19,20 @@ public class UserDTO {
     private String email;
     private String phone;
     private String role;
+    private String workGroup;
     private Integer garageId;
     private String garageName;
     private GarageBrandingDTO garage;
     private SubscriptionInfoDTO subscription;
     private String avatar;
     private String status;
+    private boolean emailVerified;
+    private LocalDateTime emailVerifiedAt;
+    private Long invitationId;
+    private LocalDateTime invitationExpiresAt;
+    private Boolean invitationExpired;
+    private LocalDateTime createdAt;
     private List<String> permissions = new ArrayList<>();
-
-    public UserDTO() {
-        // Default constructor for serialization
-    }
 
     public static UserDTO fromEntity(User user) {
         if (user == null) return null;
@@ -37,51 +48,16 @@ public class UserDTO {
         dto.setEmail(user.getEmail());
         dto.setPhone(user.getPhone());
         dto.setRole(user.getRole() != null ? user.getRole().getRoleCode() : "GUEST");
+        dto.setWorkGroup(user.getWorkGroup());
         dto.setGarageId(user.getGarage() != null ? user.getGarage().getGarageId() : null);
         dto.setGarageName(user.getGarage() != null ? user.getGarage().getGarageName() : null);
         dto.setAvatar(user.getAvatarUrl());
         dto.setStatus(user.getStatus());
+        dto.setEmailVerified(user.isEmailVerified());
+        dto.setEmailVerifiedAt(user.getEmailVerifiedAt());
+        dto.setCreatedAt(user.getCreatedAt());
         dto.setPermissions(perms);
         dto.setGarage(GarageBrandingDTO.fromEntity(user.getGarage()));
         return dto;
     }
-
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-
-    public String getUsername() { return username; }
-    public void setUsername(String username) { this.username = username; }
-
-    public String getFullName() { return fullName; }
-    public void setFullName(String fullName) { this.fullName = fullName; }
-
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
-
-    public String getPhone() { return phone; }
-    public void setPhone(String phone) { this.phone = phone; }
-
-    public String getRole() { return role; }
-    public void setRole(String role) { this.role = role; }
-
-    public Integer getGarageId() { return garageId; }
-    public void setGarageId(Integer garageId) { this.garageId = garageId; }
-
-    public String getGarageName() { return garageName; }
-    public void setGarageName(String garageName) { this.garageName = garageName; }
-
-    public GarageBrandingDTO getGarage() { return garage; }
-    public void setGarage(GarageBrandingDTO garage) { this.garage = garage; }
-
-    public SubscriptionInfoDTO getSubscription() { return subscription; }
-    public void setSubscription(SubscriptionInfoDTO subscription) { this.subscription = subscription; }
-
-    public String getAvatar() { return avatar; }
-    public void setAvatar(String avatar) { this.avatar = avatar; }
-
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
-
-    public List<String> getPermissions() { return permissions; }
-    public void setPermissions(List<String> permissions) { this.permissions = permissions; }
 }

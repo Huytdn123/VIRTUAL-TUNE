@@ -1,14 +1,17 @@
 package com.virtualtune.dto;
 
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Getter
+@Setter
+@NoArgsConstructor
 public class UpdateRoleRequest {
     private String role;
-
-    public UpdateRoleRequest() {}
+    private String workGroup;
 
     public UpdateRoleRequest(String role) {
         this.role = role;
     }
-
-    public String getRole() { return role; }
-    public void setRole(String role) { this.role = role; }
 }

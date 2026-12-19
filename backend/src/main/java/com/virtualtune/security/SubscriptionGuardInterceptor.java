@@ -22,8 +22,15 @@ public class SubscriptionGuardInterceptor implements HandlerInterceptor {
             "/api/auth/logout",
             "/api/auth/me",
             "/api/auth/register-garage",
+            "/api/auth/check-email",
+            "/api/auth/verify-email",
+            "/api/auth/resend-verification",
+            "/api/auth/change-unverified-email",
             "/api/auth/forgot-password",
             "/api/auth/reset-password",
+            "/api/auth/invitations/",
+            "/api/auth/users/",
+            "/api/subscriptions/upgrade-request",
             "/api/user/",
             "/api/admin/",
             "/api/fitment",
@@ -56,11 +63,10 @@ public class SubscriptionGuardInterceptor implements HandlerInterceptor {
 
         Integer garageId = currentUser.getGarageId();
         if (garageId != null && subscriptionService.isGarageReadOnly(garageId)) {
-            String code = subscriptionService.getReadOnlyReasonCode(garageId);
-            String msg = "SUBSCRIPTION_LOCKED".equals(code)
-                    ? "Xưởng của bạn đang bị khóa. Vui lòng liên hệ quản trị viên nền tảng."
-                    : "Gói dùng thử hoặc thuê bao của xưởng đã hết hạn. Vui lòng gia hạn để tiếp tục tạo/chỉnh sửa dữ liệu.";
-            throw new SubscriptionReadOnlyException(code, msg);
+            throw new SubscriptionReadOnlyException(
+                    "SUBSCRIPTION_READ_ONLY",
+                    "Xưởng đang ở chế độ chỉ xem. Gia hạn gói để mở lại."
+            );
         }
 
         return true;

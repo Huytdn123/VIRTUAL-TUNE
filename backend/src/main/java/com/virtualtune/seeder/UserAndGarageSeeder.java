@@ -31,8 +31,8 @@ public class UserAndGarageSeeder {
     private static final String USER_ADMIN = "admin";
     private static final String USER_ADMIN_GARAGE = "admin_garage";
     private static final String USER_TECH_LEAD = "tech_lead";
-    private static final String USER_CUSTOMER_VIP = "customer_vip";
     private static final String USER_TECH_JUNIOR = "tech_junior";
+    private static final String USER_SALES_STAFF = "sales_staff";
     private static final String ADMIN_FULL_NAME = "System Administrator";
 
     private final GarageRepository garageRepository;
@@ -74,11 +74,11 @@ public class UserAndGarageSeeder {
                 filterPermissions(allPerms, Set.of(PERM_CUSTOMIZE_3D)));
 
         String defaultBcrypt = passwordEncoder.encode(DEFAULT_PASSWORD);
-        seedUserIfMissing(USER_ADMIN, defaultBcrypt, ADMIN_FULL_NAME, "admin@virtualtune.com", "+84 901 000 001", adminRole, garage, "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150");
-        seedUserIfMissing(USER_ADMIN_GARAGE, defaultBcrypt, "Tuan Tran", "tuan.tran@autotune-saigon.vn", "+84 908 112 345", garageOwnerRole, garage, "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150");
-        seedUserIfMissing(USER_TECH_LEAD, defaultBcrypt, "Long Nguyen", "long.tech@autotune-saigon.vn", "+84 912 345 678", techLeadRole, garage, "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150");
-        seedUserIfMissing(USER_CUSTOMER_VIP, defaultBcrypt, "Khoi Dang", "khoi.dang@gmail.com", "+84 988 776 655", guestRole, null, "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150");
-        seedUserIfMissing(USER_TECH_JUNIOR, defaultBcrypt, "Duc Vu", "duc.vu@autotune-saigon.vn", "+84 933 889 900", staffRole, garage, "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=150");
+        seedUserIfMissing(USER_ADMIN, defaultBcrypt, ADMIN_FULL_NAME, "admin@virtualtune.com", "+84 901 000 001", adminRole, garage, "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150", null);
+        seedUserIfMissing(USER_ADMIN_GARAGE, defaultBcrypt, "Tuan Tran", "tuan.tran@autotune-saigon.vn", "+84 908 112 345", garageOwnerRole, garage, "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150", null);
+        seedUserIfMissing(USER_TECH_LEAD, defaultBcrypt, "Long Nguyen", "long.tech@autotune-saigon.vn", "+84 912 345 678", techLeadRole, garage, "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150", "TECHNICIAN");
+        seedUserIfMissing(USER_TECH_JUNIOR, defaultBcrypt, "Duc Vu", "duc.vu@autotune-saigon.vn", "+84 933 889 900", staffRole, garage, "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=150", "TECHNICIAN");
+        seedUserIfMissing(USER_SALES_STAFF, defaultBcrypt, "Minh Le", "minh.sales@autotune-saigon.vn", "+84 944 556 677", staffRole, garage, "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150", "SALES");
     }
 
     private Garage ensureDefaultGarage() {
@@ -134,9 +134,11 @@ public class UserAndGarageSeeder {
     }
 
     private void seedUserIfMissing(String username, String passwordHash, String fullName, String email,
-                                   String phone, Role role, Garage garage, String avatarUrl) {
+                                   String phone, Role role, Garage garage, String avatarUrl, String workGroup) {
         if (userRepository.findByUsername(username).isEmpty()) {
-            userRepository.save(new User(null, username, passwordHash, fullName, email, phone, role, garage, avatarUrl, STATUS_ACTIVE));
+            User u = new User(null, username, passwordHash, fullName, email, phone, role, garage, avatarUrl, STATUS_ACTIVE);
+            u.setWorkGroup(workGroup);
+            userRepository.save(u);
         }
     }
 
@@ -145,8 +147,8 @@ public class UserAndGarageSeeder {
                 USER_ADMIN, ADMIN_FULL_NAME,
                 USER_ADMIN_GARAGE, "Tuan Tran",
                 USER_TECH_LEAD, "Long Nguyen",
-                USER_CUSTOMER_VIP, "Khoi Dang",
-                USER_TECH_JUNIOR, "Duc Vu"
+                USER_TECH_JUNIOR, "Duc Vu",
+                USER_SALES_STAFF, "Minh Le"
         );
 
         englishNames.forEach((username, cleanName) ->

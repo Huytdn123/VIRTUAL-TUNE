@@ -27,7 +27,10 @@ export default function QuotationInvoicePage() {
   const isGarageStaff = currentUser && ['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'STAFF', 'ADMIN'].includes(role)
   const isOwnerOrAdmin = currentUser && ['GARAGE_OWNER', 'ADMIN'].includes(role)
 
-  const [activeTab, setActiveTab] = useState(location.search.includes('work-order') ? 'work-orders' : 'quotations')
+  const searchParams = new URLSearchParams(location.search)
+  const initialIsWoTab =
+    searchParams.get('tab') === 'workorders' || location.search.includes('work-order')
+  const [activeTab, setActiveTab] = useState(initialIsWoTab ? 'work-orders' : 'quotations')
 
   // Quotations state
   const [quotations, setQuotations] = useState([])
@@ -44,7 +47,19 @@ export default function QuotationInvoicePage() {
   const [workOrders, setWorkOrders] = useState([])
   const [currentWorkOrder, setCurrentWorkOrder] = useState(null)
   const [loadingWorkOrders, setLoadingWorkOrders] = useState(true)
-  const [workOrderFilter, setWorkOrderFilter] = useState('ALL')
+  const [workOrderFilter, setWorkOrderFilter] = useState(
+    searchParams.get('mine') === '1' ? 'MINE' : 'ALL'
+  )
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    if (params.get('tab') === 'workorders' || location.search.includes('work-order')) {
+      setActiveTab('work-orders')
+    }
+    if (params.get('mine') === '1') {
+      setWorkOrderFilter('MINE')
+    }
+  }, [location.search])
 
   // Work Order assignment / update state
   const [selectedTechId, setSelectedTechId] = useState('')
@@ -453,6 +468,8 @@ export default function QuotationInvoicePage() {
             onSelectWorkOrder={selectWorkOrder}
             workOrderFilter={workOrderFilter}
             onFilterChange={setWorkOrderFilter}
+            currentUserId={currentUser?.id}
+            currentUserFullName={currentUser?.fullName}
             loading={loadingWorkOrders}
             isGarageStaff={isGarageStaff}
             isOwnerOrAdmin={isOwnerOrAdmin}

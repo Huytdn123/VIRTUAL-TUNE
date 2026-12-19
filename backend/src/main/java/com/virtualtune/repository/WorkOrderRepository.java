@@ -18,4 +18,9 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long> {
     List<WorkOrder> findByCustomer_UserIdOrderByCreatedAtDesc(Long userId);
     List<WorkOrder> findByTechnician_UserIdOrderByCreatedAtDesc(Long userId);
     List<WorkOrder> findByStatusOrderByCreatedAtDesc(String status);
+    List<WorkOrder> findByGarage_GarageIdAndTechnician_UserIdAndStatusIn(
+            Integer garageId, Long technicianId, java.util.Collection<String> statuses);
+    long countByGarage_GarageIdAndTechnician_UserIdAndStatusIn(
+            Integer garageId, Long technicianId, java.util.Collection<String> statuses);
+    boolean existsByTechnician_UserIdOrCustomer_UserId(Long technicianId, Long customerId);
 }
