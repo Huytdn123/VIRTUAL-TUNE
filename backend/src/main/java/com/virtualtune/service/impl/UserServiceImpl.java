@@ -73,18 +73,33 @@ public class UserServiceImpl implements UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + username));
 
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
-            throw new BadRequestException("Current password is incorrect");
+            throw new BadRequestException("Mật khẩu hiện tại không đúng.");
         }
 
-        if (request.getNewPassword().length() < 6) {
-            throw new BadRequestException("New password must be at least 6 characters in length");
+        if (request.getNewPassword().length() < 8) {
+            throw new BadRequestException("Mật khẩu mới phải có ít nhất 8 ký tự.");
         }
 
-        if (request.getConfirmPassword() != null && !request.getNewPassword().equals(request.getConfirmPassword())) {
-            throw new BadRequestException("New password and confirmation do not match");
+        if (request.getConfirmPassword() != null && !request.getConfirmPassword().isBlank()
+                && !request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new BadRequestException("Mật khẩu xác nhận không khớp.");
         }
 
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        // Sign out all active JWT sessions (AUTH-09)
+        user.incrementTokenVersion();
+        userRepository.save(user);
+    }
+
+    @Override
+    @Transactional
+    public void logoutAllDevices(String username) {
+        if (username == null || username.isBlank()) {
+            throw new BadRequestException("Không xác định được tài khoản hiện tại.");
+        }
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản: " + username));
+        user.incrementTokenVersion();
         userRepository.save(user);
     }
 }

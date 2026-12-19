@@ -36,21 +36,23 @@ public class BuildAndOrderSeeder {
             return;
         }
 
-        User customer = userRepository.findByUsername("customer_vip").orElse(null);
+        User creator = userRepository.findByUsername("sales_staff")
+                .or(() -> userRepository.findByUsername("admin_garage"))
+                .orElse(null);
         User techLead = userRepository.findByUsername("tech_lead").orElse(null);
         Garage garage = garageRepository.findAll().stream().findFirst().orElse(null);
 
-        if (customer == null || garage == null) {
+        if (garage == null) {
             return;
         }
 
         // Quotation 1: Approved quote with active work order
         Quotation q1 = new Quotation();
         q1.setQuotationNumber("VT-QTE-2026-089");
-        q1.setCustomer(customer);
+        q1.setCustomer(creator);
         q1.setCarModel("Porsche 911 Carrera (991)");
-        q1.setCustomerName(customer.getFullName());
-        q1.setCustomerPhone(customer.getPhone());
+        q1.setCustomerName("Khôi Đặng");
+        q1.setCustomerPhone("+84 988 776 655");
         q1.setGarage(garage);
         q1.setGarageName(garage.getGarageName());
         q1.setPartsTotal(345000000L);
@@ -75,7 +77,7 @@ public class BuildAndOrderSeeder {
         WorkOrder wo1 = new WorkOrder();
         wo1.setWorkOrderNumber("WO-2026-001");
         wo1.setQuotation(savedQ1);
-        wo1.setCustomer(customer);
+        wo1.setCustomer(creator);
         wo1.setTechnician(techLead);
         wo1.setVehicleModel("Porsche 911 Carrera (991)");
         wo1.setGarage(garage);
@@ -90,10 +92,10 @@ public class BuildAndOrderSeeder {
         // Quotation 2: Pending Sent quotation
         Quotation q2 = new Quotation();
         q2.setQuotationNumber("VT-QTE-2026-092");
-        q2.setCustomer(customer);
+        q2.setCustomer(creator);
         q2.setCarModel("Ferrari 458 Spider");
-        q2.setCustomerName(customer.getFullName());
-        q2.setCustomerPhone(customer.getPhone());
+        q2.setCustomerName("Khôi Đặng");
+        q2.setCustomerPhone("+84 988 776 655");
         q2.setGarage(garage);
         q2.setGarageName(garage.getGarageName());
         q2.setPartsTotal(145000000L);

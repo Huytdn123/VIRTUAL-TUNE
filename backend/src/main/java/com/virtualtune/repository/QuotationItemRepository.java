@@ -9,4 +9,5 @@ import java.util.List;
 @Repository
 public interface QuotationItemRepository extends JpaRepository<QuotationItem, Long> {
     List<QuotationItem> findByQuotation_QuotationId(Long quotationId);
+    boolean existsByPart_PartId(Long partId);
 }

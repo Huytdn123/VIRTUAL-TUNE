@@ -62,14 +62,14 @@ export const PART_MODEL_FILES = {
 
 // ─── Dynamic Paint Finish Presets (3DTuning-style Clearcoat/Matte/Pearl) ──────
 export const BODY_FINISH_PRESETS = {
-  'Metallic': { metalness: 0.85, roughness: 0.28, clearcoat: 1.0,  clearcoatRoughness: 0.04, iridescence: 0.0,  envMapIntensity: 1.6 },
-  'Solid':    { metalness: 0.12, roughness: 0.14, clearcoat: 1.0,  clearcoatRoughness: 0.03, iridescence: 0.0,  envMapIntensity: 1.5 },
-  'Gloss':    { metalness: 0.12, roughness: 0.12, clearcoat: 1.0,  clearcoatRoughness: 0.02, iridescence: 0.0,  envMapIntensity: 1.7 },
-  'OEM':      { metalness: 0.55, roughness: 0.22, clearcoat: 1.0,  clearcoatRoughness: 0.03, iridescence: 0.0,  envMapIntensity: 1.6 },
-  'Pearl':    { metalness: 0.50, roughness: 0.20, clearcoat: 1.0,  clearcoatRoughness: 0.03, iridescence: 0.85, envMapIntensity: 1.7 },
-  'Satin':    { metalness: 0.45, roughness: 0.46, clearcoat: 0.18, clearcoatRoughness: 0.42, iridescence: 0.0,  envMapIntensity: 1.2 },
-  'Matte':    { metalness: 0.16, roughness: 0.72, clearcoat: 0.02, clearcoatRoughness: 0.72, iridescence: 0.0,  envMapIntensity: 0.9 },
-  'Custom':   { metalness: 0.75, roughness: 0.26, clearcoat: 1.0,  clearcoatRoughness: 0.04, iridescence: 0.0,  envMapIntensity: 1.5 },
+  'Metallic': { metalness: 0.58, roughness: 0.32, clearcoat: 0.92, clearcoatRoughness: 0.10, iridescence: 0.0,  envMapIntensity: 0.85 },
+  'Solid':    { metalness: 0.10, roughness: 0.24, clearcoat: 0.90, clearcoatRoughness: 0.09, iridescence: 0.0,  envMapIntensity: 0.80 },
+  'Gloss':    { metalness: 0.10, roughness: 0.22, clearcoat: 0.95, clearcoatRoughness: 0.08, iridescence: 0.0,  envMapIntensity: 0.88 },
+  'OEM':      { metalness: 0.42, roughness: 0.28, clearcoat: 0.92, clearcoatRoughness: 0.09, iridescence: 0.0,  envMapIntensity: 0.85 },
+  'Pearl':    { metalness: 0.38, roughness: 0.26, clearcoat: 0.92, clearcoatRoughness: 0.09, iridescence: 0.85, envMapIntensity: 0.90 },
+  'Satin':    { metalness: 0.35, roughness: 0.48, clearcoat: 0.18, clearcoatRoughness: 0.42, iridescence: 0.0,  envMapIntensity: 0.72 },
+  'Matte':    { metalness: 0.12, roughness: 0.74, clearcoat: 0.02, clearcoatRoughness: 0.72, iridescence: 0.0,  envMapIntensity: 0.60 },
+  'Custom':   { metalness: 0.52, roughness: 0.30, clearcoat: 0.92, clearcoatRoughness: 0.10, iridescence: 0.0,  envMapIntensity: 0.82 },
 }
 
 // Wheel finish presets live in ../constants/configuratorPresets (re-exported above)
@@ -1599,14 +1599,33 @@ export function VehicleModel3D({
   // Reactively update body color & finish (Metallic / Solid / Pearl / Satin / Matte)
   useEffect(() => {
     const preset = BODY_FINISH_PRESETS[bodyFinish] || BODY_FINISH_PRESETS['Metallic']
-    bodyMaterial.color.set(bodyColor)
-    bodyMaterial.metalness = preset.metalness
-    bodyMaterial.roughness = preset.roughness
+    const colorObj = new THREE.Color(bodyColor)
+    const hsl = { h: 0, s: 0, l: 0 }
+    colorObj.getHSL(hsl)
+
+    // Adaptive luminance scaling: dark paints (black, navy, deep charcoal)
+    // otherwise blow out into stark white/black specular blocks under studio HDRI.
+    const darkFactor = hsl.l < 0.35 ? Math.max(0, Math.min(1, (0.35 - hsl.l) / 0.35)) : 0
+    const isMatteOrSatin = bodyFinish === 'Matte' || bodyFinish === 'Satin'
+
+    const adjustedMetalness = isMatteOrSatin
+      ? preset.metalness * (1 - 0.35 * darkFactor)
+      : preset.metalness * (1 - 0.75 * darkFactor)
+    const adjustedEnvMap = preset.envMapIntensity * (1 - 0.42 * darkFactor)
+    const adjustedRoughness = Math.min(0.85, preset.roughness + (isMatteOrSatin ? 0.04 : 0.12) * darkFactor)
+    const adjustedClearcoatRoughness = Math.min(
+      0.85,
+      preset.clearcoatRoughness + (isMatteOrSatin ? 0.04 : 0.07) * darkFactor,
+    )
+
+    bodyMaterial.color.copy(colorObj)
+    bodyMaterial.metalness = adjustedMetalness
+    bodyMaterial.roughness = adjustedRoughness
     bodyMaterial.clearcoat = preset.clearcoat
-    bodyMaterial.clearcoatRoughness = preset.clearcoatRoughness
+    bodyMaterial.clearcoatRoughness = adjustedClearcoatRoughness
     bodyMaterial.iridescence = preset.iridescence
     bodyMaterial.iridescenceIOR = 1.45
-    bodyMaterial.envMapIntensity = preset.envMapIntensity
+    bodyMaterial.envMapIntensity = adjustedEnvMap
     bodyMaterial.needsUpdate = true
   }, [bodyColor, bodyFinish, bodyMaterial])
 
@@ -1785,7 +1804,7 @@ export function StudioEnvironment({ theme = 'DARK_SHOWROOM' }) {
         {/* Overhead Softbox Strip (strong overhead paint reflection even in Dark Studios) */}
         <Lightformer
           form="rect"
-          intensity={isLight ? 3.4 : 4.6}
+          intensity={isLight ? 1.8 : 2.2}
           color="#ffffff"
           scale={[11, 4.5, 1]}
           position={[0, 6, 0]}
@@ -1794,7 +1813,7 @@ export function StudioEnvironment({ theme = 'DARK_SHOWROOM' }) {
         {/* Front & Rear Overhead Gantry Softboxes to sculpt hood & rear decklid */}
         <Lightformer
           form="rect"
-          intensity={isLight ? 2.2 : 3.2}
+          intensity={isLight ? 1.2 : 1.6}
           color="#f8fafc"
           scale={[8, 2.4, 1]}
           position={[0, 5.5, 4.2]}
@@ -1802,7 +1821,7 @@ export function StudioEnvironment({ theme = 'DARK_SHOWROOM' }) {
         />
         <Lightformer
           form="rect"
-          intensity={isLight ? 2.0 : 3.0}
+          intensity={isLight ? 1.1 : 1.5}
           color="#f8fafc"
           scale={[8, 2.4, 1]}
           position={[0, 5.5, -4.2]}
@@ -1811,7 +1830,7 @@ export function StudioEnvironment({ theme = 'DARK_SHOWROOM' }) {
         {/* Side Horizon Key Softbox */}
         <Lightformer
           form="rect"
-          intensity={isLight ? 2.8 : 3.5}
+          intensity={isLight ? 1.5 : 1.8}
           color={isWarm ? '#fed7aa' : '#e0f2fe'}
           scale={[16, 3.6, 1]}
           position={[8, 1.9, 2]}
@@ -1820,7 +1839,7 @@ export function StudioEnvironment({ theme = 'DARK_SHOWROOM' }) {
         {/* Opposite Fill Rim */}
         <Lightformer
           form="rect"
-          intensity={isLight ? 2.6 : 3.2}
+          intensity={isLight ? 1.4 : 1.6}
           color={isWarm ? '#fde68a' : '#dbeafe'}
           scale={[16, 3.6, 1]}
           position={[-8, 1.9, -2]}
@@ -1829,7 +1848,7 @@ export function StudioEnvironment({ theme = 'DARK_SHOWROOM' }) {
         {/* Overhead Rim Ring (separates dark car silhouettes from dark wall) */}
         <Lightformer
           form="ring"
-          intensity={isLight ? 1.8 : 2.8}
+          intensity={isLight ? 1.0 : 1.4}
           color={isWarm ? '#fde68a' : '#ffffff'}
           scale={11}
           position={[0, 7, 0]}
@@ -1838,7 +1857,7 @@ export function StudioEnvironment({ theme = 'DARK_SHOWROOM' }) {
         {/* Ground bounce (keeps lower aero splitters, tires & rims well lit) */}
         <Lightformer
           form="rect"
-          intensity={isLight ? 0.72 : 1.05}
+          intensity={isLight ? 0.55 : 0.7}
           color={isLight ? '#cbd5e1' : '#475569'}
           scale={[18, 18, 1]}
           position={[0, -3, 0]}
@@ -1950,7 +1969,7 @@ export function StudioLights({ theme = 'DAYLIGHT_STUDIO' }) {
         position={[5.2, 8.2, 6.2]}
         angle={0.42}
         penumbra={0.65}
-        intensity={cfg.isLight ? 3.2 : 5.4}
+        intensity={cfg.isLight ? 2.2 : 3.0}
         color="#ffffff"
         castShadow={!cfg.isLight}
         shadow-mapSize={[2048, 2048]}
@@ -1961,7 +1980,7 @@ export function StudioLights({ theme = 'DAYLIGHT_STUDIO' }) {
         position={[-5.6, 5.5, 4.8]}
         angle={0.48}
         penumbra={0.75}
-        intensity={cfg.isLight ? 1.8 : 3.8}
+        intensity={cfg.isLight ? 1.4 : 2.2}
         color={cfg.isLight ? cfg.accentLight : '#f8fafc'}
       />
       {/* Rear 3/4 Rim Kicker Spot */}
@@ -1969,7 +1988,7 @@ export function StudioLights({ theme = 'DAYLIGHT_STUDIO' }) {
         position={[-4.5, 6.8, -6.2]}
         angle={0.45}
         penumbra={0.7}
-        intensity={cfg.isLight ? 1.6 : 4.2}
+        intensity={cfg.isLight ? 1.3 : 2.4}
         color={cfg.accentLight}
       />
       {/* Top Overhead Showcase Fill */}
@@ -1977,7 +1996,7 @@ export function StudioLights({ theme = 'DAYLIGHT_STUDIO' }) {
         position={[0, 10, 0]}
         angle={0.65}
         penumbra={1}
-        intensity={cfg.isLight ? 2.2 : 3.0}
+        intensity={cfg.isLight ? 1.5 : 1.8}
         color="#ffffff"
       />
       {!cfg.isLight && (

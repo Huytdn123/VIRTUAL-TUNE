@@ -52,8 +52,8 @@ public class DataInitializer implements CommandLineRunner {
     private static final String USER_ADMIN = "admin";
     private static final String USER_ADMIN_GARAGE = "admin_garage";
     private static final String USER_TECH_LEAD = "tech_lead";
-    private static final String USER_CUSTOMER_VIP = "customer_vip";
     private static final String USER_TECH_JUNIOR = "tech_junior";
+    private static final String USER_SALES_STAFF = "sales_staff";
     private static final String USER_OWNER_STARTER = "owner_starter";
     private static final String USER_OWNER_BUSINESS = "owner_business";
 
@@ -123,7 +123,8 @@ public class DataInitializer implements CommandLineRunner {
             String phone,
             Role role,
             Garage garage,
-            String avatarUrl
+            String avatarUrl,
+            String workGroup
     ) {}
 
     private record StockWheelSpec(BigDecimal widthInch, int offsetEt, BigDecimal centerBoreMm, int brakeDiscMm) {}
@@ -205,11 +206,11 @@ public class DataInitializer implements CommandLineRunner {
         Role guestRole = ensureRole("GUEST", "Guest Viewer", "View shared 3D build links without login", "#F59E0B", guestPermSet);
 
         String defaultBcrypt = passwordEncoder.encode(DEFAULT_PASSWORD);
-        ensureDefaultUser(new SeedUserSpec(USER_ADMIN, ROLE_NAME_ADMIN, "admin@virtualtune.com", "+84 901 000 001", adminRole, garage, "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150"), defaultBcrypt);
-        ensureDefaultUser(new SeedUserSpec(USER_ADMIN_GARAGE, "Tuan Tran", "tuan.tran@autotune-saigon.vn", "+84 908 112 345", garageOwnerRole, garage, "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150"), defaultBcrypt);
-        ensureDefaultUser(new SeedUserSpec(USER_TECH_LEAD, "Long Nguyen", "long.tech@autotune-saigon.vn", "+84 912 345 678", techLeadRole, garage, "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150"), defaultBcrypt);
-        ensureDefaultUser(new SeedUserSpec(USER_CUSTOMER_VIP, "Khoi Dang", "khoi.dang@gmail.com", "+84 988 776 655", guestRole, null, "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150"), defaultBcrypt);
-        ensureDefaultUser(new SeedUserSpec(USER_TECH_JUNIOR, "Duc Vu", "duc.vu@autotune-saigon.vn", "+84 933 889 900", staffRole, garage, "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=150"), defaultBcrypt);
+        ensureDefaultUser(new SeedUserSpec(USER_ADMIN, ROLE_NAME_ADMIN, "admin@virtualtune.com", "+84 901 000 001", adminRole, garage, "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150", null), defaultBcrypt);
+        ensureDefaultUser(new SeedUserSpec(USER_ADMIN_GARAGE, "Tuan Tran", "tuan.tran@autotune-saigon.vn", "+84 908 112 345", garageOwnerRole, garage, "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150", null), defaultBcrypt);
+        ensureDefaultUser(new SeedUserSpec(USER_TECH_LEAD, "Long Nguyen", "long.tech@autotune-saigon.vn", "+84 912 345 678", techLeadRole, garage, "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150", "TECHNICIAN"), defaultBcrypt);
+        ensureDefaultUser(new SeedUserSpec(USER_TECH_JUNIOR, "Duc Vu", "duc.vu@autotune-saigon.vn", "+84 933 889 900", staffRole, garage, "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=150", "TECHNICIAN"), defaultBcrypt);
+        ensureDefaultUser(new SeedUserSpec(USER_SALES_STAFF, "Minh Le", "minh.sales@autotune-saigon.vn", "+84 944 556 677", staffRole, garage, "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150", "SALES"), defaultBcrypt);
         seedTierDemoGaragesAndOwners(garageOwnerRole, defaultBcrypt);
 
         ensureInitialParts();
@@ -309,7 +310,7 @@ public class DataInitializer implements CommandLineRunner {
             return garageRepository.save(g);
         });
         ensureGaragePlanSubscription(starterGarage, "STARTER", "ACTIVE", 30);
-        ensureDefaultUser(new SeedUserSpec(USER_OWNER_STARTER, "Minh Pham", "owner.starter@hanoiapex.vn", "+84 911 222 333", garageOwnerRole, starterGarage, "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150"), defaultBcrypt);
+        ensureDefaultUser(new SeedUserSpec(USER_OWNER_STARTER, "Minh Pham", "owner.starter@hanoiapex.vn", "+84 911 222 333", garageOwnerRole, starterGarage, "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150", null), defaultBcrypt);
 
         Garage businessGarage = garageRepository.findByGarageCode("GARAGE-DN-03").orElseGet(() -> {
             Garage g = new Garage(
@@ -342,7 +343,7 @@ public class DataInitializer implements CommandLineRunner {
             return garageRepository.save(g);
         });
         ensureGaragePlanSubscription(businessGarage, "BUSINESS", "ACTIVE", 30);
-        ensureDefaultUser(new SeedUserSpec(USER_OWNER_BUSINESS, "Khoa Vo", "owner.business@danangcarbon.vn", "+84 905 555 888", garageOwnerRole, businessGarage, "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=150"), defaultBcrypt);
+        ensureDefaultUser(new SeedUserSpec(USER_OWNER_BUSINESS, "Khoa Vo", "owner.business@danangcarbon.vn", "+84 905 555 888", garageOwnerRole, businessGarage, "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=150", null), defaultBcrypt);
     }
 
     private void ensureGaragePlanSubscription(Garage garage, String planCode, String status, int durationDays) {
@@ -407,11 +408,13 @@ public class DataInitializer implements CommandLineRunner {
 
     private void ensureDefaultUser(SeedUserSpec spec, String passwordHash) {
         if (userRepository.findByUsername(spec.username()).isEmpty()
-                && !userRepository.existsByEmail(spec.email())) {
-            userRepository.save(new User(
+                && !userRepository.existsByEmailIgnoreCase(spec.email())) {
+            User u = new User(
                     null, spec.username(), passwordHash, spec.fullName(), spec.email(),
                     spec.phone(), spec.role(), spec.garage(), spec.avatarUrl(), STATUS_ACTIVE
-            ));
+            );
+            u.setWorkGroup(spec.workGroup());
+            userRepository.save(u);
         }
     }
 
@@ -439,8 +442,8 @@ public class DataInitializer implements CommandLineRunner {
                 USER_ADMIN, ROLE_NAME_ADMIN,
                 USER_ADMIN_GARAGE, "Tuan Tran",
                 USER_TECH_LEAD, "Long Nguyen",
-                USER_CUSTOMER_VIP, "Khoi Dang",
                 USER_TECH_JUNIOR, "Duc Vu",
+                USER_SALES_STAFF, "Minh Le",
                 USER_OWNER_STARTER, "Minh Pham",
                 USER_OWNER_BUSINESS, "Khoa Vo"
         );
@@ -731,21 +734,23 @@ public class DataInitializer implements CommandLineRunner {
             return;
         }
 
-        User customer = userRepository.findByUsername(USER_CUSTOMER_VIP).orElse(null);
+        User creator = userRepository.findByUsername(USER_SALES_STAFF)
+                .or(() -> userRepository.findByUsername(USER_ADMIN_GARAGE))
+                .orElse(null);
         User techLead = userRepository.findByUsername(USER_TECH_LEAD).orElse(null);
         Garage garage = garageRepository.findAll().stream().findFirst().orElse(null);
 
-        if (customer == null || garage == null) {
+        if (garage == null) {
             return;
         }
 
         // Quotation 1: Approved quote with active work order
         Quotation q1 = new Quotation();
         q1.setQuotationNumber("VT-QTE-2026-089");
-        q1.setCustomer(customer);
+        q1.setCustomer(creator);
         q1.setCarModel("Porsche 911 GT3 RS");
-        q1.setCustomerName(customer.getFullName());
-        q1.setCustomerPhone(customer.getPhone());
+        q1.setCustomerName("Khôi Đặng");
+        q1.setCustomerPhone("+84 988 776 655");
         q1.setGarage(garage);
         q1.setGarageName(garage.getGarageName());
         q1.setPartsTotal(345000000L);
@@ -770,7 +775,7 @@ public class DataInitializer implements CommandLineRunner {
         WorkOrder wo1 = new WorkOrder();
         wo1.setWorkOrderNumber("WO-2026-001");
         wo1.setQuotation(savedQ1);
-        wo1.setCustomer(customer);
+        wo1.setCustomer(creator);
         wo1.setTechnician(techLead);
         wo1.setVehicleModel("Porsche 911 GT3 RS");
         wo1.setGarage(garage);
@@ -785,10 +790,10 @@ public class DataInitializer implements CommandLineRunner {
         // Quotation 2: Pending Sent quotation
         Quotation q2 = new Quotation();
         q2.setQuotationNumber("VT-QTE-2026-092");
-        q2.setCustomer(customer);
+        q2.setCustomer(creator);
         q2.setCarModel("Ferrari 458 Italia");
-        q2.setCustomerName(customer.getFullName());
-        q2.setCustomerPhone(customer.getPhone());
+        q2.setCustomerName("Khôi Đặng");
+        q2.setCustomerPhone("+84 988 776 655");
         q2.setGarage(garage);
         q2.setGarageName(garage.getGarageName());
         q2.setPartsTotal(145000000L);

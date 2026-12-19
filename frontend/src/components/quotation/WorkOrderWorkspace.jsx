@@ -9,6 +9,8 @@ export default function WorkOrderWorkspace({
   onSelectWorkOrder,
   workOrderFilter = 'ALL',
   onFilterChange,
+  currentUserId = null,
+  currentUserFullName = '',
   loading = false,
   isGarageStaff = false,
   isOwnerOrAdmin = false,
@@ -24,6 +26,12 @@ export default function WorkOrderWorkspace({
 }) {
   const filteredWorkOrders = workOrders.filter((w) => {
     if (workOrderFilter === 'ALL') return true
+    if (workOrderFilter === 'MINE') {
+      if (currentUserId && w.technicianId) {
+        return Number(w.technicianId) === Number(currentUserId)
+      }
+      return Boolean(currentUserFullName && w.technicianName === currentUserFullName)
+    }
     return w.status === workOrderFilter
   })
 
@@ -46,19 +54,19 @@ export default function WorkOrderWorkspace({
 
           {/* Filter Pills */}
           <div className="flex items-center gap-1.5 text-[11px] font-mono overflow-x-auto pb-1 scrollbar-none">
-            {['ALL', 'IN_PROGRESS', 'PENDING', 'COMPLETED', 'CANCELLED'].map((st) => (
+            {['ALL', 'MINE', 'IN_PROGRESS', 'PENDING', 'COMPLETED', 'CANCELLED'].map((st) => (
               <button
                 key={st}
                 type="button"
                 onClick={() => onFilterChange(st)}
                 data-preserve-bg={workOrderFilter !== st ? 'true' : undefined}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer shrink-0 ${
                   workOrderFilter === st
                     ? 'bg-[#16A34A] text-white font-bold shadow-xs'
                     : 'bg-white dark:bg-[#1B1D28] text-[#475569] dark:text-[#CBD5E1] border border-[#CBD5E1] dark:border-[#282A3A] hover:bg-[#DCFCE7] dark:hover:bg-[#16A34A]/20 hover:text-[#16A34A] dark:hover:text-[#4ADE80] shadow-2xs'
                 }`}
               >
-                {st}
+                {st === 'MINE' ? 'Assigned to Me' : st}
               </button>
             ))}
           </div>

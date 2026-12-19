@@ -19,7 +19,13 @@ GO
 -- =========================================================================
 -- 2. DROP EXISTING TABLES (Reverse Dependency Order)
 -- =========================================================================
-IF OBJECT_ID('dbo.warranties',       'U') IS NOT NULL DROP TABLE dbo.warranties;
+IF OBJECT_ID('dbo.audit_logs',              'U') IS NOT NULL DROP TABLE dbo.audit_logs;
+IF OBJECT_ID('dbo.Leads',                   'U') IS NOT NULL DROP TABLE dbo.Leads;
+IF OBJECT_ID('dbo.Invitations',             'U') IS NOT NULL DROP TABLE dbo.Invitations;
+IF OBJECT_ID('dbo.EmailVerificationTokens', 'U') IS NOT NULL DROP TABLE dbo.EmailVerificationTokens;
+IF OBJECT_ID('dbo.PasswordResetTokens',     'U') IS NOT NULL DROP TABLE dbo.PasswordResetTokens;
+IF OBJECT_ID('dbo.subscriptions',           'U') IS NOT NULL DROP TABLE dbo.subscriptions;
+IF OBJECT_ID('dbo.warranties',              'U') IS NOT NULL DROP TABLE dbo.warranties;
 IF OBJECT_ID('dbo.work_orders',      'U') IS NOT NULL DROP TABLE dbo.work_orders;
 IF OBJECT_ID('dbo.quotation_items',  'U') IS NOT NULL DROP TABLE dbo.quotation_items;
 IF OBJECT_ID('dbo.quotations',       'U') IS NOT NULL DROP TABLE dbo.quotations;
@@ -30,20 +36,41 @@ IF OBJECT_ID('dbo.role_permissions', 'U') IS NOT NULL DROP TABLE dbo.role_permis
 IF OBJECT_ID('dbo.permissions',      'U') IS NOT NULL DROP TABLE dbo.permissions;
 IF OBJECT_ID('dbo.users',            'U') IS NOT NULL DROP TABLE dbo.users;
 IF OBJECT_ID('dbo.roles',            'U') IS NOT NULL DROP TABLE dbo.roles;
-IF OBJECT_ID('dbo.GarageLogos',     'U') IS NOT NULL DROP TABLE dbo.GarageLogos;
-IF OBJECT_ID('dbo.garages',         'U') IS NOT NULL DROP TABLE dbo.garages;
+IF OBJECT_ID('dbo.GarageLogos',      'U') IS NOT NULL DROP TABLE dbo.GarageLogos;
+IF OBJECT_ID('dbo.garages',          'U') IS NOT NULL DROP TABLE dbo.garages;
+IF OBJECT_ID('dbo.plans',            'U') IS NOT NULL DROP TABLE dbo.plans;
 GO
 
 -- =========================================================================
 -- 3. SCHEMA DEFINITION (100% Aligned with Backend Spring Boot JPA Entities)
 -- =========================================================================
 
+-- 3.0 Plans (SaaS Subscription Tiers: Starter, Pro, Business)
+CREATE TABLE dbo.plans (
+    plan_id              INT           IDENTITY(1,1) PRIMARY KEY,
+    code                 VARCHAR(30)   UNIQUE NOT NULL,
+    name                 NVARCHAR(80)  NOT NULL,
+    monthly_price_vnd    BIGINT        NOT NULL,
+    annual_price_vnd     BIGINT        NOT NULL,
+    max_users            INT           NULL,
+    max_bays             INT           NULL,
+    max_builds           INT           NULL,
+    crm_level            VARCHAR(20)   NOT NULL DEFAULT 'BASIC',
+    white_label_logo     BIT           NOT NULL DEFAULT 1,
+    white_label_color    BIT           NOT NULL DEFAULT 0,
+    hide_platform_brand  BIT           NOT NULL DEFAULT 0,
+    export_image         BIT           NOT NULL DEFAULT 1,
+    export_video_360     BIT           NOT NULL DEFAULT 0,
+    active               BIT           NOT NULL DEFAULT 1,
+    created_at           DATETIME2     DEFAULT SYSUTCDATETIME()
+);
+
 -- 3.1 Garages
 CREATE TABLE dbo.garages (
     garage_id             INT           IDENTITY(1,1) PRIMARY KEY,
     garage_code           VARCHAR(30)   UNIQUE NOT NULL,
     garage_name           NVARCHAR(150) NOT NULL,
-    address               NVARCHAR(255) NOT NULL,
+    address               NVARCHAR(255) NULL,
     city                  NVARCHAR(50)  DEFAULT 'Ho Chi Minh City',
     phone                 VARCHAR(20)   NOT NULL,
     email                 VARCHAR(100),
@@ -53,16 +80,32 @@ CREATE TABLE dbo.garages (
     fitment_accuracy_rate DECIMAL(5,2)  DEFAULT 99.98,
     rating                DECIMAL(3,2)  DEFAULT 4.95,
     status                VARCHAR(20)   DEFAULT 'ACTIVE',
-    display_name          NVARCHAR(150),
-    logo_url              NVARCHAR(500),
+    display_name          NVARCHAR(150) NULL,
+    logo_url              NVARCHAR(500) NULL,
     primary_color         VARCHAR(20)   DEFAULT '#0213B2',
     hide_platform_brand   BIT           DEFAULT 0,
-    description           NVARCHAR(600),
-    website               NVARCHAR(255),
-    working_hours         NVARCHAR(120),
-    services              NVARCHAR(MAX),
-    referral_code         VARCHAR(30)   UNIQUE,
+    description           NVARCHAR(600) NULL,
+    website               NVARCHAR(255) NULL,
+    working_hours         NVARCHAR(120) NULL,
+    services              NVARCHAR(MAX) NULL,
+    referral_code         VARCHAR(30)   NULL,
     created_at            DATETIME2     DEFAULT SYSUTCDATETIME()
+);
+CREATE UNIQUE INDEX UX_garages_referral_code ON dbo.garages(referral_code) WHERE referral_code IS NOT NULL;
+
+-- 3.1b Subscriptions (Garage SaaS Plan & Trial Tracking)
+CREATE TABLE dbo.subscriptions (
+    subscription_id BIGINT        IDENTITY(1,1) PRIMARY KEY,
+    garage_id       INT           NOT NULL,
+    plan_id         INT           NOT NULL,
+    billing_cycle   VARCHAR(20)   NOT NULL DEFAULT 'MONTHLY', -- MONTHLY, ANNUAL
+    status          VARCHAR(20)   NOT NULL DEFAULT 'TRIAL',   -- TRIAL, ACTIVE, EXPIRED, LOCKED
+    start_date      DATETIME2     NOT NULL,
+    end_date        DATETIME2     NOT NULL,
+    created_at      DATETIME2     DEFAULT SYSUTCDATETIME(),
+    updated_at      DATETIME2     DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_subscriptions_garages FOREIGN KEY (garage_id) REFERENCES dbo.garages(garage_id),
+    CONSTRAINT FK_subscriptions_plans   FOREIGN KEY (plan_id)   REFERENCES dbo.plans(plan_id)
 );
 
 -- 3.1b GarageLogos (Isolated Binary Storage for Uploaded White-Label Logos)
@@ -92,10 +135,15 @@ CREATE TABLE dbo.users (
     phone         VARCHAR(20),
     role_id       INT           NOT NULL,
     garage_id     INT           NULL,
-    avatar_url    NVARCHAR(500),
-    status        VARCHAR(20)   DEFAULT 'ACTIVE',
-    last_login    DATETIME2     NULL,
-    created_at    DATETIME2     DEFAULT SYSUTCDATETIME(),
+    avatar_url            NVARCHAR(500),
+    status                VARCHAR(20)   DEFAULT 'ACTIVE',
+    work_group            VARCHAR(30)   NULL,
+    email_verified_at     DATETIME2     NULL,
+    token_version         INT           NOT NULL DEFAULT 0,
+    failed_login_attempts INT           NOT NULL DEFAULT 0,
+    locked_until          DATETIME2     NULL,
+    last_login            DATETIME2     NULL,
+    created_at            DATETIME2     DEFAULT SYSUTCDATETIME(),
     CONSTRAINT FK_users_roles   FOREIGN KEY (role_id)   REFERENCES dbo.roles(role_id),
     CONSTRAINT FK_users_garages FOREIGN KEY (garage_id) REFERENCES dbo.garages(garage_id)
 );
@@ -141,7 +189,10 @@ CREATE TABLE dbo.cars (
     default_glass_color    VARCHAR(30)   DEFAULT '#C8D8F0',
     model_3d_path          NVARCHAR(255) NOT NULL,
     status                 VARCHAR(20)   DEFAULT 'READY_FOR_3D',
-    specs_json             NVARCHAR(MAX)
+    specs_json             NVARCHAR(MAX),
+    data_source            NVARCHAR(150) NULL,
+    updated_by             NVARCHAR(100) NULL,
+    updated_at             DATETIME2     DEFAULT SYSUTCDATETIME()
 );
 
 -- 3.6 Parts (Performance Parts Catalog & Fitment Tolerance Specifications)
@@ -168,7 +219,10 @@ CREATE TABLE dbo.parts (
     brake_disc_diameter_mm  INT,
     min_wheel_diameter_inch DECIMAL(4,1),
     asset_url               NVARCHAR(255) NULL,
-    material                NVARCHAR(100) NULL
+    material                NVARCHAR(100) NULL,
+    data_source             NVARCHAR(150) NULL,
+    updated_by              NVARCHAR(100) NULL,
+    updated_at              DATETIME2     DEFAULT SYSUTCDATETIME()
 );
 
 -- 3.7 CarBuilds (Saved 3D Vehicle Configurations with Share Codes)
@@ -193,7 +247,7 @@ CREATE TABLE dbo.car_builds (
 CREATE TABLE dbo.quotations (
     quotation_id     BIGINT        IDENTITY(1,1) PRIMARY KEY,
     quotation_number VARCHAR(60)   UNIQUE NOT NULL,
-    customer_id      BIGINT        NOT NULL,
+    customer_id      BIGINT        NULL,
     car_build_id     BIGINT        NULL,
     car_model        NVARCHAR(100) NOT NULL,
     customer_name    NVARCHAR(100),
@@ -234,7 +288,7 @@ CREATE TABLE dbo.work_orders (
     work_order_id     BIGINT        IDENTITY(1,1) PRIMARY KEY,
     work_order_number VARCHAR(60)   UNIQUE NOT NULL,
     quotation_id      BIGINT        UNIQUE NOT NULL,
-    customer_id       BIGINT        NOT NULL,
+    customer_id       BIGINT        NULL,
     technician_id     BIGINT        NULL,
     car_build_id      BIGINT        NULL,
     vehicle_model     NVARCHAR(100) NOT NULL,
@@ -270,11 +324,92 @@ CREATE TABLE dbo.warranties (
     status                   VARCHAR(20)   DEFAULT 'ACTIVE',
     CONSTRAINT FK_warranties_workorders FOREIGN KEY (work_order_id) REFERENCES dbo.work_orders(work_order_id)
 );
+
+-- 3.11 Flow 1 Auth/Staff Tables (Password Reset, Email Verification, Invitations, Leads)
+CREATE TABLE dbo.PasswordResetTokens (
+    token_id   BIGINT       IDENTITY(1,1) PRIMARY KEY,
+    user_id    BIGINT       NOT NULL,
+    token_hash VARCHAR(128) UNIQUE NOT NULL,
+    expires_at DATETIME2    NOT NULL,
+    used       BIT          NOT NULL DEFAULT 0,
+    used_at    DATETIME2    NULL,
+    created_at DATETIME2    NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_pwdreset_users FOREIGN KEY (user_id) REFERENCES dbo.users(user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE dbo.EmailVerificationTokens (
+    token_id   BIGINT       IDENTITY(1,1) PRIMARY KEY,
+    user_id    BIGINT       NOT NULL,
+    token_hash VARCHAR(128) UNIQUE NOT NULL,
+    expires_at DATETIME2    NOT NULL,
+    used       BIT          NOT NULL DEFAULT 0,
+    used_at    DATETIME2    NULL,
+    created_at DATETIME2    NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_emailverify_users FOREIGN KEY (user_id) REFERENCES dbo.users(user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE dbo.Invitations (
+    invitation_id      BIGINT        IDENTITY(1,1) PRIMARY KEY,
+    garage_id          INT           NOT NULL,
+    user_id            BIGINT        NULL,
+    invited_by_user_id BIGINT        NULL,
+    email              VARCHAR(100)  NOT NULL,
+    full_name          NVARCHAR(100) NOT NULL,
+    role_code          VARCHAR(30)   NOT NULL,
+    work_group         VARCHAR(30)   NOT NULL,
+    token_hash         VARCHAR(128)  UNIQUE NOT NULL,
+    status             VARCHAR(20)   NOT NULL DEFAULT 'PENDING',
+    expires_at         DATETIME2     NOT NULL,
+    accepted_at        DATETIME2     NULL,
+    cancelled_at       DATETIME2     NULL,
+    created_at         DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_invitations_garages   FOREIGN KEY (garage_id)          REFERENCES dbo.garages(garage_id),
+    CONSTRAINT FK_invitations_users     FOREIGN KEY (user_id)            REFERENCES dbo.users(user_id),
+    CONSTRAINT FK_invitations_invitedby FOREIGN KEY (invited_by_user_id) REFERENCES dbo.users(user_id)
+);
+
+CREATE TABLE dbo.Leads (
+    lead_id           BIGINT        IDENTITY(1,1) PRIMARY KEY,
+    garage_id         INT           NOT NULL,
+    assigned_staff_id BIGINT        NULL,
+    customer_name     NVARCHAR(100) NOT NULL,
+    customer_phone    VARCHAR(30)   NULL,
+    vehicle_model     NVARCHAR(100) NULL,
+    status            VARCHAR(30)   NOT NULL DEFAULT 'NEW',
+    notes             NVARCHAR(MAX) NULL,
+    created_at        DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME(),
+    updated_at        DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_leads_garages FOREIGN KEY (garage_id)         REFERENCES dbo.garages(garage_id),
+    CONSTRAINT FK_leads_staff   FOREIGN KEY (assigned_staff_id) REFERENCES dbo.users(user_id)
+);
+
+-- 3.12 Audit Logs (Platform Catalog, Plans, Garage & Subscription Change History)
+CREATE TABLE dbo.audit_logs (
+    audit_id       BIGINT        IDENTITY(1,1) PRIMARY KEY,
+    entity_type    VARCHAR(50)   NOT NULL,
+    entity_id      VARCHAR(60)   NOT NULL,
+    entity_name    NVARCHAR(200),
+    action         VARCHAR(40)   NOT NULL,
+    actor_user_id  BIGINT        NULL,
+    actor_username VARCHAR(50),
+    details        NVARCHAR(MAX),
+    created_at     DATETIME2     DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_auditlogs_users FOREIGN KEY (actor_user_id) REFERENCES dbo.users(user_id)
+);
 GO
 
 -- =========================================================================
 -- 4. SEED DATA (Canonical Roles, Exact Real Car Models, Precision Fitment)
 -- =========================================================================
+
+-- 4.0 Plans (Starter 499k, Pro 899k, Business 1.490k)
+SET IDENTITY_INSERT dbo.plans ON;
+INSERT INTO dbo.plans (plan_id, code, name, monthly_price_vnd, annual_price_vnd, max_users, max_bays, max_builds, crm_level, white_label_logo, white_label_color, hide_platform_brand, export_image, export_video_360, active)
+VALUES
+(1, 'STARTER',  N'Starter',  499000,  4990000,  5,    2,    50,   'BASIC', 1, 0, 0, 1, 0, 1),
+(2, 'PRO',      N'Pro',      899000,  8990000,  15,   6,    500,  'FULL',  1, 1, 0, 1, 1, 1),
+(3, 'BUSINESS', N'Business', 1490000, 14900000, NULL, NULL, NULL, 'FULL',  1, 1, 1, 1, 1, 1);
+SET IDENTITY_INSERT dbo.plans OFF;
 
 -- 4.1 Garages
 SET IDENTITY_INSERT dbo.garages ON;
@@ -288,15 +423,20 @@ VALUES (1, 'GARAGE-SGN-01', 'AutoTune Saigon Performance Hub', 'AutoTune Saigon 
         'VT-SGN01');
 SET IDENTITY_INSERT dbo.garages OFF;
 
+-- 4.1b Subscriptions
+SET IDENTITY_INSERT dbo.subscriptions ON;
+INSERT INTO dbo.subscriptions (subscription_id, garage_id, plan_id, billing_cycle, status, start_date, end_date)
+VALUES (1, 1, 2, 'MONTHLY', 'TRIAL', SYSUTCDATETIME(), DATEADD(DAY, 14, SYSUTCDATETIME()));
+SET IDENTITY_INSERT dbo.subscriptions OFF;
+
 -- 4.2 Roles
 SET IDENTITY_INSERT dbo.roles ON;
 INSERT INTO dbo.roles (role_id, role_code, role_name, description, badge_color) VALUES
-(1, 'ADMIN',           'System Administrator',   'Platform-wide administration, security override, audit logs', '#EF4444'),
-(2, 'GARAGE_OWNER',    'Garage Owner (B2B)',     'Executive management, bay dispatch, financial approvals, team administration', '#6091C3'),
-(3, 'LEAD_TECHNICIAN', 'Master Technician',      'Work order execution, kinematic alignment, 3D CAD fitment & tolerance appraisal', '#10B981'),
-(4, 'TECHNICIAN',      'Service Technician',     'Bay execution, component mounting, diagnostic dyno calibration', '#3B82F6'),
-(5, 'CAR_OWNER',       'VIP Client (Car Owner)', '3D exterior studio staging, instant quotation request, digital warranty passport', '#F59E0B'),
-(6, 'CUSTOMER',        'Registered Customer',    'Client vehicle configuration, quote tracking, and warranty verification', '#F59E0B');
+(1, 'ADMIN',           'System Administrator',      'Platform-wide administration, security override, audit logs', '#EF4444'),
+(2, 'GARAGE_OWNER',    'Garage Owner (B2B)',        'Executive management, bay dispatch, financial approvals, team administration', '#6091C3'),
+(3, 'LEAD_TECHNICIAN', 'Master Technician',         'Work order execution, kinematic alignment, 3D CAD fitment & tolerance appraisal', '#10B981'),
+(4, 'STAFF',           'Sales & Technician Staff',  '3D consultation, CRM, quotation drafting within limit, work order updates', '#10B981'),
+(5, 'GUEST',           'Guest Viewer',              'View shared 3D build links without login', '#F59E0B');
 SET IDENTITY_INSERT dbo.roles OFF;
 
 -- 4.3 Permissions
@@ -318,34 +458,31 @@ SET IDENTITY_INSERT dbo.permissions OFF;
 INSERT INTO dbo.role_permissions (role_id, permission_id) VALUES
 (1,1),(1,2),(1,3),(1,4),(1,5),(1,6),(1,7),(1,8),(1,9),
 (2,1),(2,2),(2,3),(2,4),(2,5),(2,6),(2,7),(2,8),(2,9);
--- LEAD_TECHNICIAN & TECHNICIAN
+-- LEAD_TECHNICIAN & STAFF
 INSERT INTO dbo.role_permissions (role_id, permission_id) VALUES
 (3,1),(3,3),(3,5),(3,6),(3,7),(3,9),
-(4,1),(4,3),(4,5),(4,6),(4,7),(4,9);
--- CAR_OWNER & CUSTOMER
-INSERT INTO dbo.role_permissions (role_id, permission_id) VALUES
-(5,7),(5,8),(5,9),
-(6,7),(6,8),(6,9);
+(4,5),(4,6),(4,7),(4,8),
+(5,7);
 
--- 4.5 Users (password = password123 for all accounts)
+-- 4.5 Users (password = password123 for all pre-verified demo accounts; end customers have no accounts)
 SET IDENTITY_INSERT dbo.users ON;
-INSERT INTO dbo.users (user_id, username, password_hash, full_name, email, phone, role_id, garage_id, avatar_url, status, last_login)
+INSERT INTO dbo.users (user_id, username, password_hash, full_name, email, phone, role_id, garage_id, avatar_url, status, work_group, email_verified_at, token_version, last_login)
 VALUES
 (1, 'admin',         '$2a$10$EblZqNptyYvcLm/VwDCVAuBjzZOI7khzdyGPBr08PpIi0na624b8.',
    'System Administrator', 'admin@virtualtune.com',        '+84 901 000 001', 1, 1,
-   'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150', 'ACTIVE', SYSUTCDATETIME()),
+   'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150', 'ACTIVE', NULL, SYSUTCDATETIME(), 0, SYSUTCDATETIME()),
 (2, 'admin_garage',  '$2a$10$EblZqNptyYvcLm/VwDCVAuBjzZOI7khzdyGPBr08PpIi0na624b8.',
    'Tuan Tran',            'tuan.tran@autotune-saigon.vn', '+84 908 112 345', 2, 1,
-   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150', 'ACTIVE', SYSUTCDATETIME()),
+   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150', 'ACTIVE', NULL, SYSUTCDATETIME(), 0, SYSUTCDATETIME()),
 (3, 'tech_lead',     '$2a$10$EblZqNptyYvcLm/VwDCVAuBjzZOI7khzdyGPBr08PpIi0na624b8.',
    'Long Nguyen',          'long.tech@autotune-saigon.vn', '+84 912 345 678', 3, 1,
-   'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150', 'ACTIVE', SYSUTCDATETIME()),
+   'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150', 'ACTIVE', 'TECHNICIAN', SYSUTCDATETIME(), 0, SYSUTCDATETIME()),
 (4, 'tech_junior',   '$2a$10$EblZqNptyYvcLm/VwDCVAuBjzZOI7khzdyGPBr08PpIi0na624b8.',
    'Duc Vu',               'duc.vu@autotune-saigon.vn',     '+84 933 889 900', 4, 1,
-   'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=150', 'ACTIVE', SYSUTCDATETIME()),
-(5, 'customer_vip',  '$2a$10$EblZqNptyYvcLm/VwDCVAuBjzZOI7khzdyGPBr08PpIi0na624b8.',
-   'Khoi Dang',            'khoi.dang@gmail.com',           '+84 988 776 655', 5, NULL,
-   'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150', 'ACTIVE', SYSUTCDATETIME());
+   'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=150', 'ACTIVE', 'TECHNICIAN', SYSUTCDATETIME(), 0, SYSUTCDATETIME()),
+(5, 'sales_staff',   '$2a$10$EblZqNptyYvcLm/VwDCVAuBjzZOI7khzdyGPBr08PpIi0na624b8.',
+   'Minh Le',              'minh.sales@autotune-saigon.vn', '+84 944 556 677', 4, 1,
+   'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150', 'ACTIVE', 'SALES', SYSUTCDATETIME(), 0, SYSUTCDATETIME());
 SET IDENTITY_INSERT dbo.users OFF;
 
 -- 4.6 Cars (6 Official 3D Supercars matching public/models/*.glb & CarScene3D.jsx exactly)
@@ -468,10 +605,15 @@ VALUES
  DATEADD(DAY, -2, SYSUTCDATETIME()), DATEADD(YEAR, 2, SYSUTCDATETIME()),
  'PASSED_COMPLIANCE_2026', 'QR-VT-GT3-VIP999', 'ACTIVE');
 SET IDENTITY_INSERT dbo.warranties OFF;
+-- 4.12 Initial Platform Audit Log
+SET IDENTITY_INSERT dbo.audit_logs ON;
+INSERT INTO dbo.audit_logs (audit_id, entity_type, entity_id, entity_name, action, actor_user_id, actor_username, details)
+VALUES (1, 'SUBSCRIPTION', '1', 'AutoTune Saigon Performance Hub', 'ACTIVATE_TRIAL', 1, 'admin', N'Initialized 14-day Pro trial subscription on platform seed');
+SET IDENTITY_INSERT dbo.audit_logs OFF;
 GO
 
 PRINT '>>> VirtualTuneDB schema and seed data deployed successfully (100% English)';
 PRINT '>>> 5 Official Supercars: Ferrari 458 Spider | Lamborghini Aventador LP700 | Porsche 911 Carrera (991) | McLaren 720S | BMW Vision ConnectedDrive';
-PRINT '>>> Accounts: admin | admin_garage | tech_lead | tech_junior | customer_vip';
+PRINT '>>> Accounts: admin | admin_garage | tech_lead | tech_junior | sales_staff';
 PRINT '>>> Default password: password123';
 GO

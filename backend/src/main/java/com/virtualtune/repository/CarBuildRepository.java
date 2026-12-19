@@ -16,6 +16,8 @@ public interface CarBuildRepository extends JpaRepository<CarBuild, Long> {
     List<CarBuild> findTop10ByGarage_GarageIdOrderByCreatedAtDesc(Integer garageId);
     List<CarBuild> findTop10ByGarageIsNullOrderByCreatedAtDesc();
     long countByGarage_GarageId(Integer garageId);
+    boolean existsByUser_UserId(Long userId);
+    boolean existsByCar_CarId(Long carId);
     List<CarBuild> findByCar_SlugAndBodyColorIgnoreCaseAndRimColorIgnoreCaseAndGlassColorIgnoreCaseOrderByCreatedAtDesc(
             String carSlug, String bodyColor, String rimColor, String glassColor);
 }

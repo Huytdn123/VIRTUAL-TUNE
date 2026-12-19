@@ -2,11 +2,21 @@ package com.virtualtune.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Entity
 @Table(name = "Users")
+@Getter
+@Setter
+@NoArgsConstructor
 public class User {
+
+    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -43,13 +53,26 @@ public class User {
     @Column(name = "status", length = 20)
     private String status = "ACTIVE";
 
+    @Column(name = "work_group", length = 30)
+    private String workGroup;
+
+    @Column(name = "email_verified_at")
+    private LocalDateTime emailVerifiedAt;
+
+    @Column(name = "token_version", nullable = false)
+    private Integer tokenVersion = 0;
+
+    @Column(name = "failed_login_attempts", nullable = false)
+    private Integer failedLoginAttempts = 0;
+
+    @Column(name = "locked_until")
+    private LocalDateTime lockedUntil;
+
     @Column(name = "last_login")
     private LocalDateTime lastLogin;
 
     @Column(name = "created_at")
-    private LocalDateTime createdAt = LocalDateTime.now();
-
-    public User() {}
+    private LocalDateTime createdAt = LocalDateTime.now(VN_ZONE);
 
     public User(Long userId, String username, String passwordHash, String fullName, String email,
                 String phone, Role role, Garage garage, String avatarUrl, String status) {
@@ -63,42 +86,18 @@ public class User {
         this.garage = garage;
         this.avatarUrl = avatarUrl;
         this.status = status;
-        this.createdAt = LocalDateTime.now();
+        this.emailVerifiedAt = LocalDateTime.now(VN_ZONE);
+        this.tokenVersion = 0;
+        this.failedLoginAttempts = 0;
+        this.createdAt = LocalDateTime.now(VN_ZONE);
     }
 
-    public Long getUserId() { return userId; }
-    public void setUserId(Long userId) { this.userId = userId; }
+    public void incrementTokenVersion() {
+        this.tokenVersion = (this.tokenVersion == null ? 0 : this.tokenVersion) + 1;
+    }
 
-    public String getUsername() { return username; }
-    public void setUsername(String username) { this.username = username; }
-
-    public String getPasswordHash() { return passwordHash; }
-    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
-
-    public String getFullName() { return fullName; }
-    public void setFullName(String fullName) { this.fullName = fullName; }
-
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
-
-    public String getPhone() { return phone; }
-    public void setPhone(String phone) { this.phone = phone; }
-
-    public Role getRole() { return role; }
-    public void setRole(Role role) { this.role = role; }
-
-    public Garage getGarage() { return garage; }
-    public void setGarage(Garage garage) { this.garage = garage; }
-
-    public String getAvatarUrl() { return avatarUrl; }
-    public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
-
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
-
-    public LocalDateTime getLastLogin() { return lastLogin; }
-    public void setLastLogin(LocalDateTime lastLogin) { this.lastLogin = lastLogin; }
-
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    @Transient
+    public boolean isEmailVerified() {
+        return this.emailVerifiedAt != null;
+    }
 }

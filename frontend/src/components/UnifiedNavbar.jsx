@@ -148,6 +148,7 @@ function getNavThemeTokens(isDark) {
 }
 
 function getRoleBadgeTextColor(role, tokens) {
+  if (role === 'ADMIN') return '#EF4444'
   if (role === 'GARAGE_OWNER') return tokens.accentText
   if (role === 'LEAD_TECHNICIAN' || role === 'STAFF') return '#16A34A'
   return '#D97706'
@@ -288,7 +289,8 @@ function DesktopNavDropdown({ group, currentPath, isOpen, tokens, navTextColor, 
 }
 
 function UserAccountMenu({ currentUser, role, userMenuOpen, tokens, onToggle, onClose, onSwitchPersona, onLogout }) {
-  const canViewDashboard = ['GARAGE_OWNER', 'LEAD_TECHNICIAN', 'ADMIN'].includes(role)
+  const canViewDashboard = ['GARAGE_OWNER', 'LEAD_TECHNICIAN'].includes(role)
+  const isPlatformAdmin = role === 'ADMIN'
   const avatarInitial = currentUser.fullName ? currentUser.fullName.charAt(0) : 'U'
 
   return (
@@ -362,6 +364,26 @@ function UserAccountMenu({ currentUser, role, userMenuOpen, tokens, onToggle, on
             <span>My Account &amp; Builds</span>
           </Link>
 
+          {isPlatformAdmin && (
+            <Link
+              to="/admin"
+              onClick={onClose}
+              className="flex items-center gap-2 p-2 rounded-lg text-xs font-medium transition-colors"
+              style={{ color: tokens.textSecondary }}
+              onMouseEnter={e => {
+                e.currentTarget.style.backgroundColor = tokens.hoverBg
+                e.currentTarget.style.color = tokens.accentText
+              }}
+              onMouseLeave={e => {
+                e.currentTarget.style.backgroundColor = 'transparent'
+                e.currentTarget.style.color = tokens.textSecondary
+              }}
+            >
+              <span className="material-symbols-outlined text-base" style={{ color: '#EF4444' }}>admin_panel_settings</span>
+              <span>Platform Admin</span>
+            </Link>
+          )}
+
           {canViewDashboard && (
             <Link
               to="/dashboard"
@@ -424,7 +446,7 @@ function getMobileLinkStyle(active, tokens) {
   }
 }
 
-function MobileNavDrawer({ filteredGroups, currentPath, currentUser, isDark, tokens, onClose, onCartClick }) {
+function MobileNavDrawer({ filteredGroups, currentPath, currentUser, role, isDark, tokens, onClose, onCartClick }) {
   return (
     <div
       className="lg:hidden px-4 py-4 space-y-4 max-h-[85vh] overflow-y-auto transition-colors duration-150"
@@ -534,6 +556,18 @@ function MobileNavDrawer({ filteredGroups, currentPath, currentUser, isDark, tok
         <span>Knowledge Hub</span>
       </Link>
 
+      {currentUser && role === 'ADMIN' && (
+        <Link
+          to="/admin"
+          onClick={onClose}
+          className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-bold transition-colors"
+          style={getMobileLinkStyle(currentPath === '/admin', tokens)}
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: '17px', color: '#EF4444' }}>admin_panel_settings</span>
+          <span>Platform Admin</span>
+        </Link>
+      )}
+
       {currentUser && (
         <Link
           to="/account"
@@ -552,7 +586,7 @@ function MobileNavDrawer({ filteredGroups, currentPath, currentUser, isDark, tok
 export default function UnifiedNavbar() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { currentUser, role, garage, logout, setLoginModalOpen } = useAuth()
+  const { currentUser, role, garage, logout } = useAuth()
   const { isDark } = useTheme()
   const [activeDropdown, setActiveDropdown] = useState(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -569,9 +603,9 @@ export default function UnifiedNavbar() {
   const navSubBg = 'var(--vt-brand-nav-subbg)'
   const navDivider = 'var(--vt-brand-nav-divider)'
 
-  const hasCustomGarageLogo = Boolean(garage?.logoUrl && !garage.logoUrl.endsWith('/images/logo.jpg'))
-  const workshopDisplayName = garage?.displayName || garage?.garageName
-  const showCustomNavbarBrand = Boolean(garage && (hasCustomGarageLogo || garage.hidePlatformBrand))
+  const hasCustomGarageLogo = Boolean(currentUser && garage?.logoUrl && !garage.logoUrl.endsWith('/images/logo.jpg'))
+  const workshopDisplayName = currentUser ? (garage?.displayName || garage?.garageName) : null
+  const showCustomNavbarBrand = Boolean(currentUser && garage && (hasCustomGarageLogo || garage.hidePlatformBrand))
 
   useEffect(() => {
     setActiveDropdown(null)
@@ -593,7 +627,7 @@ export default function UnifiedNavbar() {
   const handleCartClick = () => {
     setMobileMenuOpen(false)
     if (!currentUser) {
-      setLoginModalOpen(true)
+      void navigate('/login', { state: { from: '/cart' } })
       return
     }
     void navigate('/cart')
@@ -678,6 +712,17 @@ export default function UnifiedNavbar() {
           >
             <span>Knowledge</span>
           </Link>
+
+          {role === 'ADMIN' && (
+            <Link
+              to="/admin"
+              className="px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition-all duration-150 whitespace-nowrap hover:bg-white/10 active:bg-white/20"
+              style={navLinkStyle(location.pathname === '/admin', navTextColor, navActiveBg, navBorder)}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '16px', color: navTextColor }}>admin_panel_settings</span>
+              <span>Platform Admin</span>
+            </Link>
+          )}
         </nav>
 
         <div className="shrink-0 flex items-center gap-2 sm:gap-2.5">
@@ -722,11 +767,11 @@ export default function UnifiedNavbar() {
               onClose={() => setUserMenuOpen(false)}
               onSwitchPersona={() => {
                 setUserMenuOpen(false)
-                setLoginModalOpen(true)
+                void logout().then(() => navigate('/login'))
               }}
               onLogout={() => {
                 setUserMenuOpen(false)
-                logout()
+                void logout().then(() => navigate('/login'))
               }}
             />
           ) : (
@@ -763,6 +808,7 @@ export default function UnifiedNavbar() {
           filteredGroups={filteredGroups}
           currentPath={location.pathname}
           currentUser={currentUser}
+          role={role}
           isDark={isDark}
           tokens={tokens}
           onClose={() => setMobileMenuOpen(false)}

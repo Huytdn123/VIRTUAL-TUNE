@@ -73,8 +73,8 @@ export default function StudioLights({ isDark = true }) {
       <spotLight
         position={[6, 8, 6]}
         angle={0.45}
-        penumbra={0.7}
-        intensity={3.2}
+        penumbra={0.9}
+        intensity={2.2}
         color="#FFFDF8"
         castShadow
         shadow-mapSize={[2048, 2048]}
@@ -85,8 +85,8 @@ export default function StudioLights({ isDark = true }) {
       <spotLight
         position={[-6, 6, 4]}
         angle={0.5}
-        penumbra={0.85}
-        intensity={1.6}
+        penumbra={0.95}
+        intensity={1.3}
         color="#F2F5FA"
       />
 
@@ -94,8 +94,8 @@ export default function StudioLights({ isDark = true }) {
       <spotLight
         position={[-3, 5, -6]}
         angle={0.45}
-        penumbra={0.6}
-        intensity={2.2}
+        penumbra={0.85}
+        intensity={1.4}
         color="#EDF1F7"
       />
 
@@ -103,8 +103,8 @@ export default function StudioLights({ isDark = true }) {
       <spotLight
         position={[4, 3, -5]}
         angle={0.5}
-        penumbra={0.7}
-        intensity={1.2}
+        penumbra={0.9}
+        intensity={0.9}
         color="#F5F7FA"
       />
 
@@ -113,7 +113,7 @@ export default function StudioLights({ isDark = true }) {
         position={[0, 9, 0]}
         angle={0.75}
         penumbra={1.0}
-        intensity={1.4}
+        intensity={1.0}
         color="#FFFFFF"
       />
     </>

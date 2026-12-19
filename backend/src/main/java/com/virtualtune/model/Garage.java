@@ -21,8 +21,8 @@ public class Garage {
     @Column(name = "garage_name", nullable = false, length = 150)
     private String garageName;
 
-    @Column(name = "address", nullable = false, length = 255)
-    private String address;
+    @Column(name = "address", length = 255)
+    private String address = "";
 
     @Column(name = "city", length = 50)
     private String city;

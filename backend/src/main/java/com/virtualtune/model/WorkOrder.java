@@ -20,7 +20,7 @@ public class WorkOrder {
     private Quotation quotation;
 
     @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "customer_id", nullable = false)
+    @JoinColumn(name = "customer_id")
     private User customer;
 
     @ManyToOne(fetch = FetchType.EAGER)
