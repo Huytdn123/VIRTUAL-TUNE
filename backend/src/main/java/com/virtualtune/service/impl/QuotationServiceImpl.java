@@ -1,7 +1,9 @@
 package com.virtualtune.service.impl;
 
 import com.virtualtune.dto.CreateQuotationRequest;
+import com.virtualtune.dto.GarageBrandingDTO;
 import com.virtualtune.dto.QuotationResponse;
+import com.virtualtune.dto.SubscriptionInfoDTO;
 import com.virtualtune.exception.BadRequestException;
 import com.virtualtune.exception.ForbiddenException;
 import com.virtualtune.exception.ResourceNotFoundException;
@@ -9,6 +11,7 @@ import com.virtualtune.model.*;
 import com.virtualtune.repository.*;
 import com.virtualtune.security.UserPrincipal;
 import com.virtualtune.service.QuotationService;
+import com.virtualtune.service.SubscriptionService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,19 +36,22 @@ public class QuotationServiceImpl implements QuotationService {
     private final PartRepository partRepository;
     private final GarageRepository garageRepository;
     private final WorkOrderRepository workOrderRepository;
+    private final SubscriptionService subscriptionService;
 
     public QuotationServiceImpl(QuotationRepository quotationRepository,
                                 UserRepository userRepository,
                                 CarBuildRepository carBuildRepository,
                                 PartRepository partRepository,
                                 GarageRepository garageRepository,
-                                WorkOrderRepository workOrderRepository) {
+                                WorkOrderRepository workOrderRepository,
+                                SubscriptionService subscriptionService) {
         this.quotationRepository = quotationRepository;
         this.userRepository = userRepository;
         this.carBuildRepository = carBuildRepository;
         this.partRepository = partRepository;
         this.garageRepository = garageRepository;
         this.workOrderRepository = workOrderRepository;
+        this.subscriptionService = subscriptionService;
     }
 
     @Override
@@ -55,7 +61,7 @@ public class QuotationServiceImpl implements QuotationService {
 
         CarBuild carBuild = resolveCarBuild(request.getShareCode());
         String carModel = resolveCarModelName(request.getCarModel(), carBuild);
-        Garage garage = resolveGarage(customer);
+        Garage garage = resolveGarage(customer, carBuild);
 
         Quotation quotation = new Quotation();
         quotation.setCustomer(customer);
@@ -64,7 +70,7 @@ public class QuotationServiceImpl implements QuotationService {
         quotation.setCustomerName(request.getCustomerName() != null ? request.getCustomerName() : customer.getFullName());
         quotation.setCustomerPhone(request.getCustomerPhone() != null ? request.getCustomerPhone() : customer.getPhone());
         quotation.setGarage(garage);
-        quotation.setGarageName(garage != null ? garage.getGarageName() : DEFAULT_GARAGE_NAME);
+        quotation.setGarageName(garage != null ? garage.getDisplayName() : DEFAULT_GARAGE_NAME);
         quotation.setNotes(request.getNotes());
         quotation.setStatus("SENT");
         quotation.setLegalStatus("PASS");
@@ -183,9 +189,12 @@ public class QuotationServiceImpl implements QuotationService {
         return "Custom Supercar Staging";
     }
 
-    private Garage resolveGarage(User customer) {
+    private Garage resolveGarage(User customer, CarBuild carBuild) {
         if (customer.getGarage() != null) {
             return customer.getGarage();
+        }
+        if (carBuild != null && carBuild.getGarage() != null) {
+            return carBuild.getGarage();
         }
         return garageRepository.findAll().stream().findFirst().orElse(null);
     }
@@ -322,9 +331,14 @@ public class QuotationServiceImpl implements QuotationService {
         }
         dto.setCarModel(q.getCarModel());
         if (q.getGarage() != null) {
-            dto.setGarageId(q.getGarage().getGarageId());
+            Integer gId = q.getGarage().getGarageId();
+            dto.setGarageId(gId);
+            SubscriptionInfoDTO sub = gId != null ? subscriptionService.getSubscriptionInfo(gId) : null;
+            dto.setGarageBranding(GarageBrandingDTO.fromEntity(q.getGarage(), sub));
+            dto.setGarageName(q.getGarage().getDisplayName());
+        } else {
+            dto.setGarageName(q.getGarageName());
         }
-        dto.setGarageName(q.getGarageName());
         dto.setPartsTotal(q.getPartsTotal());
         dto.setLaborTotal(q.getLaborTotal());
         dto.setDiscountAmount(q.getDiscountAmount());

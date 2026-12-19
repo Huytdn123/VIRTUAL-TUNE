@@ -73,8 +73,8 @@ export default function ThemeToggle() {
       }}
       className="relative flex items-center h-8 w-[62px] p-0.5 rounded-full cursor-pointer select-none transition-all duration-200 shrink-0 border focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
       style={{
-        backgroundColor: 'rgba(255, 255, 255, 0.16)',
-        borderColor: 'rgba(255, 255, 255, 0.28)',
+        backgroundColor: 'var(--vt-brand-nav-subbg)',
+        borderColor: 'var(--vt-brand-nav-border)',
       }}
     >
       {/* Sliding Active Pill Indicator */}
@@ -82,8 +82,8 @@ export default function ThemeToggle() {
         className="absolute top-0.5 bottom-0.5 w-[28px] rounded-full shadow-sm flex items-center justify-center transition-transform duration-250 ease-out"
         style={{
           transform: isDark ? 'translateX(30px)' : 'translateX(1px)',
-          backgroundColor: isDark ? '#06169B' : '#FFFFFF',
-          border: isDark ? '1px solid rgba(255, 255, 255, 0.35)' : '1px solid rgba(2, 19, 178, 0.15)',
+          backgroundColor: isDark ? 'var(--vt-brand-pressed)' : '#FFFFFF',
+          border: isDark ? '1px solid var(--vt-brand-nav-border)' : '1px solid var(--vt-brand-border)',
         }}
       />
 
@@ -101,7 +101,8 @@ export default function ThemeToggle() {
         <SunIcon
           className="w-3.5 h-3.5 transition-all duration-200"
           style={{
-            color: !isDark ? '#0213B2' : 'rgba(255, 255, 255, 0.65)',
+            color: !isDark ? 'var(--vt-brand-text-light)' : 'var(--vt-brand-contrast)',
+            opacity: !isDark ? 1 : 0.68,
             transform: !isDark ? 'scale(1.05)' : 'scale(0.9)',
           }}
         />
@@ -121,7 +122,8 @@ export default function ThemeToggle() {
         <MoonIcon
           className="w-3.5 h-3.5 transition-all duration-200"
           style={{
-            color: isDark ? '#93C5FD' : 'rgba(255, 255, 255, 0.65)',
+            color: 'var(--vt-brand-contrast)',
+            opacity: isDark ? 1 : 0.68,
             transform: isDark ? 'scale(1.05)' : 'scale(0.9)',
           }}
         />

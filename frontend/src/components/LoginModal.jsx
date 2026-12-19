@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { resolveGarageAssetUrl } from '../services/api'
 import { authInputClass, AuthFieldError } from './auth/AuthSplitLayout'
 import { getEnglishCodeMessage } from '../utils/authErrorMessages'
 
@@ -8,7 +9,9 @@ const logoImg = '/images/logo.jpg'
 const IS_DEV_MODE = import.meta.env.DEV
 
 const DEMO_ACCOUNTS = [
-  { label: 'Garage Owner', username: 'admin_garage', password: 'password123' },
+  { label: 'Garage Owner (Starter)', username: 'owner_starter', password: 'password123' },
+  { label: 'Garage Owner (Pro)', username: 'admin_garage', password: 'password123' },
+  { label: 'Garage Owner (Business)', username: 'owner_business', password: 'password123' },
   { label: 'Lead Technician', username: 'tech_lead', password: 'password123' },
   { label: 'Sales Staff', username: 'sales_staff', password: 'password123' },
   { label: 'Tech Staff', username: 'tech_junior', password: 'password123' }
@@ -19,8 +22,7 @@ const DEMO_ACCOUNTS = [
  */
 export default function LoginModal() {
   const navigate = useNavigate()
-  const { loginModalOpen, sessionExpiredReason, closeLoginModal, login } = useAuth()
-
+  const { loginModalOpen, sessionExpiredReason, closeLoginModal, login, currentUser, garage } = useAuth()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -31,6 +33,12 @@ export default function LoginModal() {
   const [failedAttempts, setFailedAttempts] = useState(0)
   const [lockoutSeconds, setLockoutSeconds] = useState(0)
   const [loading, setLoading] = useState(false)
+
+  const hasCustomGarageLogo = Boolean(
+    currentUser && garage?.logoUrl && !garage.logoUrl.endsWith('/images/logo.jpg')
+  )
+  const workshopDisplayName = currentUser ? (garage?.displayName || garage?.garageName) : null
+  const hidePlatformBrand = Boolean(currentUser && garage?.hidePlatformBrandAllowed && garage?.hidePlatformBrand)
 
   useEffect(() => {
     if (loginModalOpen) {
@@ -134,27 +142,44 @@ export default function LoginModal() {
         data-no-global-intercept="true"
         className="relative z-10 w-full max-w-md rounded-2xl overflow-hidden bg-[#12141E] text-white border border-white/15 shadow-2xl"
       >
-        <button
-          type="button"
-          data-no-global-intercept="true"
-          onClick={handleClose}
-          className="absolute top-4 right-4 z-10 p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-          aria-label="Close"
+        <div
+          className="relative pt-6 pb-4 px-6 text-center border-b"
+          style={{
+            backgroundColor: 'var(--vt-brand-primary)',
+            color: 'var(--vt-brand-contrast)',
+            borderColor: 'var(--vt-brand-nav-divider)',
+          }}
         >
-          <span className="material-symbols-outlined text-xl">close</span>
-        </button>
+          <button
+            type="button"
+            data-no-global-intercept="true"
+            onClick={handleClose}
+            className="absolute top-3.5 right-3.5 z-10 p-1.5 rounded-lg opacity-80 hover:opacity-100 hover:bg-black/10 transition-colors cursor-pointer"
+            style={{ color: 'var(--vt-brand-contrast)' }}
+            aria-label="Close"
+          >
+            <span className="material-symbols-outlined text-xl">close</span>
+          </button>
 
-        <div className="pt-7 pb-4 px-6 text-center border-b border-white/10">
-          <img
-            src={logoImg}
-            alt="VIRTUAL TUNE"
-            className="h-12 w-auto mx-auto object-contain rounded-xl border border-white/15"
-          />
-          <h2 className="mt-3 text-lg font-extrabold font-['Montserrat'] text-white">
-            Session Expired
+          {hasCustomGarageLogo ? (
+            <img
+              src={resolveGarageAssetUrl(garage.logoUrl)}
+              crossOrigin="anonymous"
+              alt={`${workshopDisplayName || 'Workshop'} Logo`}
+              className="h-12 max-w-[180px] w-auto mx-auto object-contain rounded-xl"
+            />
+          ) : !hidePlatformBrand ? (
+            <img
+              src={logoImg}
+              alt="VIRTUAL TUNE"
+              className="h-12 w-auto mx-auto object-contain rounded-xl border border-white/15"
+            />
+          ) : null}
+          <h2 className="mt-3 text-lg font-extrabold font-['Montserrat']">
+            {sessionExpiredReason ? 'Session Expired' : 'Sign In'}
           </h2>
-          <p className="mt-1 text-xs text-slate-200">
-            {sessionExpiredReason || 'Please sign in again to continue on this page.'}
+          <p className="mt-1 text-xs opacity-85">
+            {sessionExpiredReason || workshopDisplayName || 'Please sign in again to continue on this page.'}
           </p>
         </div>
 

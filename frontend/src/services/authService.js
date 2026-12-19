@@ -144,7 +144,7 @@ export const adminApi = {
     return res.data
   },
   listGarages: async () => {
-    const res = await client.get('/admin/garages')
+    const res = await client.get('/admin/garages/filter-options')
     return res.data
   }
 }

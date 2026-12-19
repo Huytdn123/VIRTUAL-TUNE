@@ -10,7 +10,7 @@ export default function KnowledgeHubPage() {
   const navigate = useNavigate()
 
   return (
-    <div className="bg-[#F3F5FA] dark:bg-[#0B0C10] text-[#111827] dark:text-[#F8FAFC] antialiased overflow-x-hidden selection:bg-[#0213B2]/20 selection:text-[#0213B2] min-h-[calc(100vh-4rem)] flex flex-col flex-1 w-full font-sans transition-colors duration-200">
+    <div className="bg-[#F3F5FA] dark:bg-[#0B0C10] text-[#111827] dark:text-[#F8FAFC] antialiased overflow-x-hidden min-h-[calc(100vh-4rem)] flex flex-col flex-1 w-full font-sans transition-colors duration-200">
       
       {/* Top Banner */}
       <section className="bg-white dark:bg-[#14151D] border-b border-slate-200 dark:border-[#282A3A] px-4 md:px-8 py-8 shadow-xs" data-preserve-white="true">

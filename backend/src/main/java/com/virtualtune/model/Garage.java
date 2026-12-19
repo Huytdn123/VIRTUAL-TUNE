@@ -60,6 +60,21 @@ public class Garage {
     @Column(name = "primary_color", length = 20)
     private String primaryColor = "#0213B2";
 
+    @Column(name = "hide_platform_brand")
+    private Boolean hidePlatformBrand = false;
+
+    @Column(name = "description", length = 600)
+    private String description;
+
+    @Column(name = "website", length = 255)
+    private String website;
+
+    @Column(name = "working_hours", length = 120)
+    private String workingHours;
+
+    @Column(name = "services", columnDefinition = "TEXT")
+    private String services;
+
     @Column(name = "referral_code", unique = true, length = 30)
     private String referralCode;
 
@@ -128,6 +143,21 @@ public class Garage {
 
     public String getPrimaryColor() { return primaryColor != null && !primaryColor.isBlank() ? primaryColor : "#0213B2"; }
     public void setPrimaryColor(String primaryColor) { this.primaryColor = primaryColor; }
+
+    public Boolean getHidePlatformBrand() { return Boolean.TRUE.equals(hidePlatformBrand); }
+    public void setHidePlatformBrand(Boolean hidePlatformBrand) { this.hidePlatformBrand = Boolean.TRUE.equals(hidePlatformBrand); }
+
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+
+    public String getWebsite() { return website; }
+    public void setWebsite(String website) { this.website = website; }
+
+    public String getWorkingHours() { return workingHours; }
+    public void setWorkingHours(String workingHours) { this.workingHours = workingHours; }
+
+    public String getServices() { return services; }
+    public void setServices(String services) { this.services = services; }
 
     public String getReferralCode() { return referralCode; }
     public void setReferralCode(String referralCode) { this.referralCode = referralCode; }

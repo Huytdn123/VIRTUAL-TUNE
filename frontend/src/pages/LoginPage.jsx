@@ -7,11 +7,12 @@ import { getEnglishCodeMessage } from '../utils/authErrorMessages'
 const IS_DEV_MODE = import.meta.env.DEV
 
 const DEMO_ACCOUNTS = [
-  { label: 'Garage Owner', username: 'admin_garage', password: 'password123' },
+  { label: 'Garage Owner (Starter)', username: 'owner_starter', password: 'password123' },
+  { label: 'Garage Owner (Pro)', username: 'admin_garage', password: 'password123' },
+  { label: 'Garage Owner (Business)', username: 'owner_business', password: 'password123' },
   { label: 'Lead Technician', username: 'tech_lead', password: 'password123' },
   { label: 'Sales Staff', username: 'sales_staff', password: 'password123' },
-  { label: 'Tech Staff', username: 'tech_junior', password: 'password123' },
-  { label: 'Platform Admin', username: 'admin', password: 'password123' }
+  { label: 'Tech Staff', username: 'tech_junior', password: 'password123' }
 ]
 
 export default function LoginPage() {
@@ -186,7 +187,7 @@ export default function LoginPage() {
                 setAuthError(null)
               }
             }}
-            placeholder="e.g. owner@workshop.vn or admin_garage"
+            placeholder="e.g. owner@workshop.vn or owner_starter"
             className={authInputClass(Boolean(fieldErrors.identifier || authError))}
           />
           <AuthFieldError message={fieldErrors.identifier} />
@@ -289,8 +290,9 @@ export default function LoginPage() {
                 <button
                   key={acc.username}
                   type="button"
+                  data-preserve-white="true"
                   onClick={() => handlePickDemo(acc)}
-                  className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-white/10 hover:bg-[#0213B2] hover:text-white text-xs font-medium text-slate-800 dark:text-white border border-slate-200 dark:border-white/15 transition-colors cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-white dark:bg-white/10 dark:hover:bg-white/10 text-xs font-medium text-slate-800 hover:text-slate-900 dark:text-white dark:hover:text-white border border-slate-200 hover:border-slate-400 dark:border-white/15 dark:hover:border-white/35 transition-colors cursor-pointer"
                 >
                   {acc.label}
                 </button>

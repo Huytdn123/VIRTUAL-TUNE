@@ -3,6 +3,8 @@ import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTheme } from '../contexts/ThemeContext'
+import { useAuth } from '../contexts/AuthContext'
+import { DEFAULT_BRAND_PRIMARY, applyBrandThemeToDocument } from '../theme/brandTheme'
 import {
   VehicleModel3D,
   ShowroomFloor,
@@ -13,7 +15,7 @@ import {
   CarLoadingFallback,
   STUDIO_THEMES,
 } from '../components/CarScene3D'
-import { carApi, buildApi, partApi } from '../services/api'
+import { carApi, buildApi, partApi, resolveGarageAssetUrl } from '../services/api'
 import CameraPresetsBar from '../components/configurator/CameraPresetsBar'
 import SaveBuildModal from '../components/configurator/SaveBuildModal'
 import StudioBottomShelf from '../components/configurator/StudioBottomShelf'
@@ -307,6 +309,7 @@ function restoreSavedBuildState(build, setters, showTempToast) {
     console.warn('Failed to parse saved build parts JSON:', e)
   }
 
+  setters.setSharedBuildBranding?.(build.garageBranding || null)
   setters.setLastSavedConfig({
     carId: carIdentifier,
     bodyColor: build.bodyColor,
@@ -347,7 +350,20 @@ async function fetchInitialStudioCatalog(searchParams, setters) {
   }
 }
 
-function captureStudioCanvasSnapshot(canvas, studioTheme, carSlug, showTempToast) {
+function loadLogoForSnapshot(src) {
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => resolve(img)
+    img.onerror = () => resolve(null)
+    const bust = src.includes('/api/garage/')
+      ? `${src}${src.includes('?') ? '&' : '?'}snap=1`
+      : src
+    img.src = bust
+  })
+}
+
+async function captureStudioCanvasSnapshot(canvas, studioTheme, carSlug, branding, showTempToast) {
   if (!canvas) return
   try {
     const th = STUDIO_THEMES[studioTheme] || STUDIO_THEMES.DAYLIGHT_STUDIO
@@ -364,10 +380,69 @@ function captureStudioCanvasSnapshot(canvas, studioTheme, carSlug, showTempToast
       ctx.fillStyle = grad
       ctx.fillRect(0, 0, out.width, out.height)
       ctx.drawImage(canvas, 0, 0)
+
+      if (branding) {
+        const displayName = branding.displayName || branding.garageName || 'Authorized Workshop'
+        const logoImg = branding.logoUrl
+          ? await loadLogoForSnapshot(resolveGarageAssetUrl(branding.logoUrl))
+          : null
+        const pad = Math.max(20, Math.round(out.width * 0.02))
+        const boxH = 56
+        const textMaxW = 240
+        const boxW = (logoImg ? 56 : 16) + textMaxW + 20
+        const x = out.width - boxW - pad
+        const y = out.height - boxH - pad
+
+        ctx.save()
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)'
+        ctx.beginPath()
+        ctx.roundRect(x, y, boxW, boxH, 12)
+        ctx.fill()
+
+        if (branding.whiteLabelColorAllowed && branding.primaryColor) {
+          ctx.fillStyle = branding.primaryColor
+          ctx.fillRect(x, y + 10, 4, boxH - 20)
+        }
+
+        let textX = x + 16
+        if (logoImg) {
+          ctx.drawImage(logoImg, x + 12, y + 8, 40, 40)
+          textX = x + 62
+        }
+        ctx.fillStyle = '#FFFFFF'
+        ctx.font = 'bold 14px Inter, sans-serif'
+        ctx.fillText(displayName.slice(0, 28), textX, y + 26)
+
+        if (!branding.hidePlatformBrand) {
+          ctx.fillStyle = '#94A3B8'
+          ctx.font = '11px monospace'
+          ctx.fillText('Powered by VIRTUAL TUNE', textX, y + 43)
+        } else if (branding.phone) {
+          ctx.fillStyle = '#CBD5E1'
+          ctx.font = '11px monospace'
+          ctx.fillText(branding.phone.slice(0, 28), textX, y + 43)
+        }
+        ctx.restore()
+      }
+    }
+    const slugBrand = branding?.hidePlatformBrand
+      ? (branding.garageCode || 'workshop').toLowerCase()
+      : 'virtual-tune'
+    let pngDataUrl
+    try {
+      pngDataUrl = out.toDataURL('image/png')
+    } catch {
+      // SecurityError fallback if browser tainted canvas on external logo
+      const fallback = document.createElement('canvas')
+      fallback.width = canvas.width
+      fallback.height = canvas.height
+      const fctx = fallback.getContext('2d')
+      if (fctx) fctx.drawImage(canvas, 0, 0)
+      pngDataUrl = fallback.toDataURL('image/png')
     }
     const a = document.createElement('a')
-    a.href = out.toDataURL('image/png')
-    a.download = `virtual-tune-${carSlug || 'build'}.png`
+    a.href = pngDataUrl
+    a.download = `${slugBrand}-${carSlug || 'build'}.png`
     a.click()
     showTempToast('Studio PNG snapshot downloaded!', 2500)
   } catch (e) {
@@ -542,12 +617,65 @@ function copyShareUrlToClipboard(shareCode, setCopiedLink) {
   }).catch(err => console.error('Clipboard copy failed:', err))
 }
 
+class StudioCanvasErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props)
+    this.state = { hasError: false, message: '' }
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      message: error?.message || 'Unable to initialize 3D WebGL viewport.',
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      const { isLightTheme, onRetry } = this.props
+      return (
+        <div className="w-full h-full flex items-center justify-center p-6">
+          <div
+            data-preserve-white={isLightTheme ? 'true' : undefined}
+            className={`max-w-md w-full rounded-2xl border p-6 text-center space-y-3 shadow-xl backdrop-blur-md ${
+              isLightTheme
+                ? 'bg-white/95 border-slate-200 text-slate-900'
+                : 'bg-[#12141f]/95 border-white/15 text-white'
+            }`}
+          >
+            <span className="material-symbols-outlined text-4xl text-amber-500">3d_rotation</span>
+            <h2 className="text-base font-extrabold">3D WebGL Viewport Unavailable</h2>
+            <p className={`text-xs leading-relaxed ${isLightTheme ? 'text-slate-600' : 'text-slate-300'}`}>
+              Your browser could not create a WebGL 3D context ({this.state.message}). Enable{' '}
+              <strong>Graphics / Hardware Acceleration</strong> in Chrome Settings or restart Chrome completely.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false, message: '' })
+                onRetry?.()
+              }}
+              className="px-4 py-2 rounded-xl bg-[#0213B2] hover:bg-[#0319DF] text-white text-xs font-bold cursor-pointer transition-colors"
+            >
+              Retry 3D Viewport
+            </button>
+          </div>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
+
 export default function ConfiguratorPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { isDark, setTheme } = useTheme()
+  const { garage: authGarage } = useAuth()
   const orbitRef = useRef()
   const canvasDomRef = useRef(null)
+  const [sharedBuildBranding, setSharedBuildBranding] = useState(null)
+  const [canvasRetryKey, setCanvasRetryKey] = useState(0)
 
   const [carList, setCarList] = useState([])
   const [loadingCars, setLoadingCars] = useState(true)
@@ -690,7 +818,7 @@ export default function ConfiguratorPage() {
     } else if (/brembo|brake/i.test(text)) {
       glideCameraTo(PART_CAMERA_PRESETS.brakes.pos, PART_CAMERA_PRESETS.brakes.target, null)
     } else if (/kw-|coilover|suspension/i.test(text)) {
-      glideCameraTo([6.6, 1.15, 0.08], CAMERA_TARGET, 'Side')
+      glideCameraTo([5.1, 1.0, 0.08], CAMERA_TARGET, 'Side')
     }
   }, [autoCamEnabled, glideCameraTo])
 
@@ -701,6 +829,7 @@ export default function ConfiguratorPage() {
       setCaliperColor, setBrakeDiscStyle, setRideHeightMm, setWheelOffsetMm,
       setWheelFinish, setInteriorColor, setSelectedInterior, setSelectedParts,
       setSelectedWheel, setSelectedBodykit, setSelectedSpoiler, setLastSavedConfig,
+      setSharedBuildBranding,
     }, showTempToast)
   }, [showTempToast])
 
@@ -815,9 +944,33 @@ export default function ConfiguratorPage() {
     showTempToast('Vehicle reset to Factory OEM Stock specification!')
   }, [activeCar, applyCarDefaults, glideCameraTo, showTempToast])
 
+  const shareParamCode = searchParams.get('share')
+  const buildParamCode = searchParams.get('build')
+  const activeWorkshopBranding = ((shareParamCode || buildParamCode) && sharedBuildBranding)
+    ? sharedBuildBranding
+    : (authGarage || null)
+
+  useEffect(() => {
+    if (!(shareParamCode || buildParamCode) || !sharedBuildBranding) return undefined
+    const sharedColor = (sharedBuildBranding.whiteLabelColorAllowed && sharedBuildBranding.primaryColor)
+      ? sharedBuildBranding.primaryColor
+      : DEFAULT_BRAND_PRIMARY
+    applyBrandThemeToDocument(sharedColor)
+    return () => {
+      const ownAllowed = Boolean(authGarage?.whiteLabelColorAllowed)
+      applyBrandThemeToDocument(ownAllowed && authGarage?.primaryColor ? authGarage.primaryColor : DEFAULT_BRAND_PRIMARY)
+    }
+  }, [shareParamCode, buildParamCode, sharedBuildBranding, authGarage?.whiteLabelColorAllowed, authGarage?.primaryColor])
+
   const handleTakeSnapshot = useCallback(() => {
-    captureStudioCanvasSnapshot(canvasDomRef.current, studioTheme, activeCar?.slug, showTempToast)
-  }, [activeCar, studioTheme, showTempToast])
+    void captureStudioCanvasSnapshot(
+      canvasDomRef.current,
+      studioTheme,
+      activeCar?.slug,
+      activeWorkshopBranding,
+      showTempToast
+    )
+  }, [activeCar, studioTheme, activeWorkshopBranding, showTempToast])
 
   const partsSignature = selectedParts.map(p => p.sku || p.partId || p.id).join(',')
   const isCurrentConfigSaved = Boolean(
@@ -899,66 +1052,105 @@ export default function ConfiguratorPage() {
         </div>
       )}
 
-      <Canvas
-        camera={{ position: DEFAULT_CAMERA_POS, fov: 42 }}
-        shadows
-        dpr={[1, 2]}
-        gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: 3, toneMappingExposure: themeCfg.isLight ? 0.96 : 1.0 }}
-        onCreated={({ gl }) => { canvasDomRef.current = gl.domElement }}
-        style={{ background: 'transparent' }}
-      >
-        <StudioEnvironment theme={studioTheme} />
-        <StudioLights theme={studioTheme} />
-        <AnimatedGrid theme={studioTheme} />
-        <SmoothCameraRig
-          targetPos={cameraGoalPos}
-          targetLookAt={cameraGoalTarget}
-          animTick={cameraAnimTick}
-          orbitRef={orbitRef}
-          autoRotate={autoRotate}
-          onManualInteraction={handleManualInteraction}
-        />
-
-        <Suspense fallback={<CarLoadingFallback />}>
-          <VehicleModel3D
-            key={activeCar.id}
-            modelPath={activeCar.modelPath}
-            modelId={activeCar.id}
-            bodyColor={eff.bodyColor}
-            bodyFinish={eff.bodyFinish}
-            detailsColor={eff.rimColor}
-            glassColor={eff.glassColor}
-            interiorColor={eff.interiorColor}
-            caliperColor={eff.caliperColor}
-            brakeDiscStyle={eff.brakeDiscStyle}
-            rideHeightMm={eff.rideHeightMm}
-            wheelOffsetMm={eff.wheelOffsetMm}
-            lightsOn={lightsOn}
-            selectedWheel={eff.selectedWheel}
-            wheelFinish={eff.wheelFinish}
-            selectedBodykit={eff.selectedBodykit}
-            selectedSpoiler={eff.selectedSpoiler}
-            selectedParts={eff.selectedParts}
+      {!compareStock && shareParamCode && activeWorkshopBranding && (
+        <div
+          data-preserve-white={themeCfg.isLight ? 'true' : undefined}
+          className={`absolute top-16 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-full border backdrop-blur-md shadow-lg flex items-center gap-2 text-[11px] font-semibold ${
+            themeCfg.isLight ? 'bg-white/95 text-slate-900' : 'bg-[#10121c]/90 text-white'
+          }`}
+          style={{
+            borderColor: (activeWorkshopBranding.whiteLabelColorAllowed && activeWorkshopBranding.primaryColor)
+              ? activeWorkshopBranding.primaryColor
+              : 'rgba(2, 19, 178, 0.45)',
+          }}
+        >
+          <img
+            src={resolveGarageAssetUrl(activeWorkshopBranding.logoUrl)}
+            crossOrigin="anonymous"
+            alt={activeWorkshopBranding.displayName || activeWorkshopBranding.garageName}
+            className="w-5 h-5 rounded-full object-cover shrink-0"
           />
-          <ShowroomFloor theme={studioTheme} />
-        </Suspense>
+          <span>
+            Custom Build by <strong>{activeWorkshopBranding.displayName || activeWorkshopBranding.garageName}</strong>
+          </span>
+          {!activeWorkshopBranding.hidePlatformBrand && (
+            <span className="opacity-65 font-mono text-[10px]">• Powered by VIRTUAL TUNE</span>
+          )}
+        </div>
+      )}
 
-        <OrbitControls
-          ref={orbitRef}
-          makeDefault
-          enablePan={true}
-          enableZoom={true}
-          minDistance={1.25}
-          maxDistance={14}
-          minPolarAngle={0.02}
-          maxPolarAngle={Math.PI / 2 - 0.04}
-          target={CAMERA_TARGET}
-          autoRotate={autoRotate}
-          autoRotateSpeed={1.2}
-          enableDamping
-          dampingFactor={0.05}
-        />
-      </Canvas>
+      <StudioCanvasErrorBoundary
+        key={`eb-${canvasRetryKey}`}
+        isLightTheme={themeCfg.isLight}
+        onRetry={() => setCanvasRetryKey((k) => k + 1)}
+      >
+        <Canvas
+          key={`canvas-${canvasRetryKey}`}
+          camera={{ position: DEFAULT_CAMERA_POS, fov: 42 }}
+          shadows
+          dpr={[1, 2]}
+          gl={{
+            antialias: true,
+            preserveDrawingBuffer: true,
+            toneMapping: 3,
+            toneMappingExposure: themeCfg.isLight ? 1.04 : 1.38,
+          }}
+          onCreated={({ gl }) => { canvasDomRef.current = gl.domElement }}
+          style={{ background: 'transparent' }}
+        >
+          <StudioEnvironment theme={studioTheme} />
+          <StudioLights theme={studioTheme} />
+          <AnimatedGrid theme={studioTheme} />
+          <SmoothCameraRig
+            targetPos={cameraGoalPos}
+            targetLookAt={cameraGoalTarget}
+            animTick={cameraAnimTick}
+            orbitRef={orbitRef}
+            autoRotate={autoRotate}
+            onManualInteraction={handleManualInteraction}
+          />
+
+          <Suspense fallback={<CarLoadingFallback />}>
+            <VehicleModel3D
+              key={activeCar.id}
+              modelPath={activeCar.modelPath}
+              modelId={activeCar.id}
+              bodyColor={eff.bodyColor}
+              bodyFinish={eff.bodyFinish}
+              detailsColor={eff.rimColor}
+              glassColor={eff.glassColor}
+              interiorColor={eff.interiorColor}
+              caliperColor={eff.caliperColor}
+              brakeDiscStyle={eff.brakeDiscStyle}
+              rideHeightMm={eff.rideHeightMm}
+              wheelOffsetMm={eff.wheelOffsetMm}
+              lightsOn={lightsOn}
+              selectedWheel={eff.selectedWheel}
+              wheelFinish={eff.wheelFinish}
+              selectedBodykit={eff.selectedBodykit}
+              selectedSpoiler={eff.selectedSpoiler}
+              selectedParts={eff.selectedParts}
+            />
+            <ShowroomFloor theme={studioTheme} />
+          </Suspense>
+
+          <OrbitControls
+            ref={orbitRef}
+            makeDefault
+            enablePan={true}
+            enableZoom={true}
+            minDistance={1.25}
+            maxDistance={14}
+            minPolarAngle={0.02}
+            maxPolarAngle={Math.PI / 2 - 0.04}
+            target={CAMERA_TARGET}
+            autoRotate={autoRotate}
+            autoRotateSpeed={1.2}
+            enableDamping
+            dampingFactor={0.05}
+          />
+        </Canvas>
+      </StudioCanvasErrorBoundary>
 
       <StudioFloatingOverlays
         activeCar={activeCar}
@@ -966,6 +1158,8 @@ export default function ConfiguratorPage() {
         selectedModelId={selectedModelId}
         onSelectModel={handleModelSwitch}
         onNavigateCars={() => { void navigate('/cars') }}
+        workshopBranding={activeWorkshopBranding}
+        isShareView={Boolean(shareParamCode)}
         totalEstimatedCost={totalEstimatedCost}
         optionsTotal={optionsTotal}
         selectedParts={selectedParts}

@@ -162,7 +162,7 @@ export default function FitmentMatrixPage() {
   }
 
   return (
-    <div className="bg-[#F3F5FA] dark:bg-[#0B0C10] text-[#111827] dark:text-[#F8FAFC] min-h-[calc(100vh-4rem)] flex flex-col font-sans antialiased selection:bg-[#0213B2]/20 selection:text-[#0213B2] transition-colors duration-200">
+    <div className="bg-[#F3F5FA] dark:bg-[#0B0C10] text-[#111827] dark:text-[#F8FAFC] min-h-[calc(100vh-4rem)] flex flex-col font-sans antialiased transition-colors duration-200">
       
       {/* Toast Feedback */}
       {toastMessage && (

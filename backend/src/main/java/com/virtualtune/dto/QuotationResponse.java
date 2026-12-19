@@ -15,6 +15,7 @@ public class QuotationResponse {
     private String carModel;
     private Integer garageId;
     private String garageName;
+    private GarageBrandingDTO garageBranding;
     private Long partsTotal;
     private Long laborTotal;
     private Long discountAmount;
@@ -96,6 +97,8 @@ public class QuotationResponse {
     public void setGarageId(Integer garageId) { this.garageId = garageId; }
     public String getGarageName() { return garageName; }
     public void setGarageName(String garageName) { this.garageName = garageName; }
+    public GarageBrandingDTO getGarageBranding() { return garageBranding; }
+    public void setGarageBranding(GarageBrandingDTO garageBranding) { this.garageBranding = garageBranding; }
     public Long getPartsTotal() { return partsTotal; }
     public void setPartsTotal(Long partsTotal) { this.partsTotal = partsTotal; }
     public Long getLaborTotal() { return laborTotal; }

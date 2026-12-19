@@ -1,11 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { subscriptionApi } from '../../services/api'
-import { getEnglishApiError } from '../../utils/authErrorMessages'
-
-function formatVnd(amount) {
-  if (amount == null) return '0đ'
-  return `${Number(amount).toLocaleString('vi-VN')}đ`
-}
+import PlanComparisonGrid from '../subscription/PlanComparisonGrid'
 
 const STATUS_BADGES = {
   TRIAL: { label: '14-Day Free Trial', cls: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800' },
@@ -17,8 +12,6 @@ const STATUS_BADGES = {
 export default function PlanLimitsSection({ subscription, teamUsers, onShowToast }) {
   const [plans, setPlans] = useState([])
   const [summary, setSummary] = useState(null)
-  const [billingCycle, setBillingCycle] = useState('MONTHLY')
-  const [requestingPlan, setRequestingPlan] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -58,27 +51,9 @@ export default function PlanLimitsSection({ subscription, teamUsers, onShowToast
   const occupiedSeats = summary?.occupiedStaffSeats ?? activeCount + pendingCount
   const maxUsers = sub.maxUsers ?? null
 
-  const handleUpgradeRequest = async (planCode) => {
-    if (requestingPlan) return
-    setRequestingPlan(planCode)
-    try {
-      await subscriptionApi.requestUpgrade({
-        targetPlanCode: planCode,
-        billingCycle
-      })
-      onShowToast(`Upgrade request to ${planCode} plan submitted. Platform admin will activate it shortly.`)
-    } catch (err) {
-      onShowToast(getEnglishApiError(err, 'Could not submit upgrade request.'), 'error')
-    } finally {
-      setRequestingPlan(null)
-    }
-  }
-
   return (
     <div className="space-y-6">
-      <div
-        className="rounded-2xl p-6 sm:p-8 bg-white dark:bg-[#14151D] border border-slate-200 dark:border-[#282A3A] shadow-sm space-y-5"
-      >
+      <div className="rounded-2xl p-6 sm:p-8 bg-white dark:bg-[#14151D] border border-slate-200 dark:border-[#282A3A] shadow-sm space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold font-['Montserrat'] text-[#111827] dark:text-[#F8FAFC]">
@@ -132,107 +107,23 @@ export default function PlanLimitsSection({ subscription, teamUsers, onShowToast
         </div>
       </div>
 
-      <div
-        className="rounded-2xl p-6 sm:p-8 bg-white dark:bg-[#14151D] border border-slate-200 dark:border-[#282A3A] shadow-sm space-y-5"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="rounded-2xl p-6 sm:p-8 bg-white dark:bg-[#14151D] border border-slate-200 dark:border-[#282A3A] shadow-sm space-y-5">
+        <div>
           <h3 className="text-base font-bold font-['Montserrat'] text-[#111827] dark:text-[#F8FAFC]">
-            Choose a Plan to Request Upgrade or Renewal
+            Compare Plans &amp; Request Upgrade
           </h3>
-          <div className="inline-flex rounded-xl bg-slate-100 dark:bg-[#1B1D28] p-1 border border-slate-200 dark:border-[#282A3A]">
-            <button
-              type="button"
-              onClick={() => setBillingCycle('MONTHLY')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                billingCycle === 'MONTHLY'
-                  ? 'bg-[#0213B2] text-white'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              Monthly
-            </button>
-            <button
-              type="button"
-              onClick={() => setBillingCycle('ANNUAL')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                billingCycle === 'ANNUAL'
-                  ? 'bg-[#0213B2] text-white'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              Annual (~17% off)
-            </button>
-          </div>
+          <p className="text-xs text-[#475569] dark:text-[#CBD5E1] mt-0.5">
+            Online payment is handled directly by your VIRTUAL TUNE account manager after submitting an upgrade request.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {plans.map((p) => {
-            const isCurrentActive =
-              effectiveStatus === 'ACTIVE' &&
-              sub.planCode &&
-              sub.planCode.toUpperCase() === p.code.toUpperCase()
-            const price = billingCycle === 'ANNUAL' ? p.annualPriceVnd : p.monthlyPriceVnd
-            const unit = billingCycle === 'ANNUAL' ? '/ year' : '/ month'
-
-            return (
-              <div
-                key={p.code}
-                className={`rounded-2xl p-5 border flex flex-col justify-between space-y-4 ${
-                  p.code === 'PRO'
-                    ? 'border-[#0213B2] dark:border-[#60A5FA] bg-[#EEF2FF]/40 dark:bg-[#161C3B]/40'
-                    : 'border-slate-200 dark:border-[#282A3A] bg-slate-50/60 dark:bg-[#1B1D28]'
-                }`}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-base font-extrabold font-['Montserrat'] text-[#111827] dark:text-white">
-                      {p.name}
-                    </span>
-                    {p.code === 'PRO' && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#0213B2] text-white">
-                        Popular
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-xl font-extrabold text-[#111827] dark:text-white">
-                    {formatVnd(price)}{' '}
-                    <span className="text-xs font-normal text-slate-500 dark:text-slate-300">{unit}</span>
-                  </div>
-                  <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-200">
-                    <li>• Staff seats: <strong>{p.maxUsers ?? 'Unlimited'}</strong></li>
-                    <li>• Service bays: <strong>{p.maxBays ?? 'Unlimited'}</strong></li>
-                    <li>• Saved 3D builds: <strong>{p.maxBuilds ?? 'Unlimited'}</strong></li>
-                    <li>• CRM: <strong>{p.crmLevel === 'FULL' ? 'Full' : 'Basic'}</strong></li>
-                    <li>
-                      • White-label:{' '}
-                      <strong>
-                        {p.hidePlatformBrand
-                          ? 'Logo, color & hide VT brand'
-                          : p.whiteLabelColor
-                            ? 'Logo & primary color'
-                            : 'Workshop logo'}
-                      </strong>
-                    </li>
-                    <li>• 360° Video Export: <strong>{p.exportVideo360 ? 'Included' : 'No'}</strong></li>
-                  </ul>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={isCurrentActive || requestingPlan === p.code}
-                  onClick={() => void handleUpgradeRequest(p.code)}
-                  className="w-full h-11 rounded-[12px] bg-[#0213B2] hover:bg-[#0115BC] text-white text-xs font-bold font-['Montserrat'] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isCurrentActive
-                    ? 'Current Plan'
-                    : requestingPlan === p.code
-                      ? 'Submitting...'
-                      : 'Request Upgrade'}
-                </button>
-              </div>
-            )
-          })}
-        </div>
+        <PlanComparisonGrid
+          plans={plans}
+          currentPlanCode={sub.planCode || 'STARTER'}
+          effectiveStatus={effectiveStatus}
+          canRequestUpgrade={true}
+          onNotify={onShowToast}
+        />
       </div>
     </div>
   )

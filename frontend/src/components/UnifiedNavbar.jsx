@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme } from '../contexts/ThemeContext'
+import { resolveGarageAssetUrl } from '../services/api'
 import ThemeToggle from './ThemeToggle'
 
 const logoImg = '/images/logo.jpg'
@@ -117,12 +118,12 @@ function getNavThemeTokens(isDark) {
       textPrimary: '#F8FAFC',
       textSecondary: '#CBD5E1',
       textMuted: '#94A3B8',
-      accentText: '#93C5FD',
-      activeBg: '#161C3B',
-      activeBorder: '1px solid #282A3A',
+      accentText: 'var(--vt-brand-text-dark)',
+      activeBg: 'var(--vt-brand-tint)',
+      activeBorder: '1px solid var(--vt-brand-border)',
       hoverBg: '#1E202C',
-      badgeBg: '#161C3B',
-      badgeBorder: '1px solid #282A3A',
+      badgeBg: 'var(--vt-brand-tint)',
+      badgeBorder: '1px solid var(--vt-brand-border)',
       dividerColor: '#282A3A',
       mobileLinkMuted: '#475569',
     }
@@ -135,12 +136,12 @@ function getNavThemeTokens(isDark) {
     textPrimary: '#111827',
     textSecondary: '#475569',
     textMuted: '#64748B',
-    accentText: '#0213B2',
-    activeBg: '#EEF2FF',
-    activeBorder: '1px solid #CBD5E1',
+    accentText: 'var(--vt-brand-text-light)',
+    activeBg: 'var(--vt-brand-tint)',
+    activeBorder: '1px solid var(--vt-brand-border)',
     hoverBg: '#F1F5F9',
-    badgeBg: '#EEF2FF',
-    badgeBorder: '1px solid #CBD5E1',
+    badgeBg: 'var(--vt-brand-tint)',
+    badgeBorder: '1px solid var(--vt-brand-border)',
     dividerColor: '#E2E8F0',
     mobileLinkMuted: '#475569',
   }
@@ -158,19 +159,24 @@ function getNavItemVisuals(isCurrent, tokens) {
     backgroundColor: isCurrent ? tokens.activeBg : 'transparent',
     border: isCurrent ? tokens.activeBorder : '1px solid transparent',
     color: isCurrent ? tokens.accentText : tokens.textPrimary,
-    iconBoxBg: isCurrent ? '#0213B2' : tokens.headerCardBg,
+    iconBoxBg: isCurrent ? 'var(--vt-brand-primary)' : tokens.headerCardBg,
     iconBoxBorder: isCurrent ? 'none' : tokens.panelBorder,
-    iconColor: isCurrent ? '#ffffff' : tokens.accentText,
+    iconColor: isCurrent ? 'var(--vt-brand-contrast)' : tokens.accentText,
   }
 }
 
-const navLinkStyle = (active) => ({
-  color: '#FFFFFF',
-  backgroundColor: active ? '#06169B' : 'transparent',
-  border: active ? '1px solid rgba(255, 255, 255, 0.35)' : '1px solid transparent',
+const navLinkStyle = (
+  active,
+  navTextColor = 'var(--vt-brand-contrast)',
+  navActiveBg = 'var(--vt-brand-nav-active)',
+  navBorder = 'var(--vt-brand-nav-border)'
+) => ({
+  color: navTextColor,
+  backgroundColor: active ? navActiveBg : 'transparent',
+  border: active ? `1px solid ${navBorder}` : '1px solid transparent',
 })
 
-function DesktopNavDropdown({ group, currentPath, isOpen, tokens, onToggle, onOpen, onClose }) {
+function DesktopNavDropdown({ group, currentPath, isOpen, tokens, navTextColor, navActiveBg, navBorder, onToggle, onOpen, onClose }) {
   const isGroupActive = group.items.some(item => item.path === currentPath)
 
   return (
@@ -179,13 +185,13 @@ function DesktopNavDropdown({ group, currentPath, isOpen, tokens, onToggle, onOp
         type="button"
         onClick={onToggle}
         onMouseEnter={onOpen}
-        className="px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition-all duration-150 whitespace-nowrap cursor-pointer hover:bg-[#0115BC] active:bg-[#06169B]"
-        style={navLinkStyle(isGroupActive || isOpen)}
+        className="px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition-all duration-150 whitespace-nowrap cursor-pointer hover:bg-white/10 active:bg-white/20"
+        style={navLinkStyle(isGroupActive || isOpen, navTextColor, navActiveBg, navBorder)}
       >
         <span>{group.label}</span>
         <span
           className="material-symbols-outlined transition-transform duration-200"
-          style={{ fontSize: '16px', color: '#FFFFFF', transform: isOpen ? 'rotate(180deg)' : 'none' }}
+          style={{ fontSize: '16px', color: navTextColor, transform: isOpen ? 'rotate(180deg)' : 'none' }}
         >
           expand_more
         </span>
@@ -292,28 +298,32 @@ function UserAccountMenu({ currentUser, role, userMenuOpen, tokens, onToggle, on
       <button
         type="button"
         onClick={onToggle}
-        className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg transition-all duration-150 cursor-pointer hover:bg-[#0115BC]"
-        style={{ backgroundColor: 'rgba(255, 255, 255, 0.18)', border: '1px solid rgba(255, 255, 255, 0.3)' }}
+        className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg transition-all duration-150 cursor-pointer hover:opacity-90"
+        style={{
+          backgroundColor: 'var(--vt-brand-nav-subbg)',
+          border: '1px solid var(--vt-brand-nav-border)',
+          color: 'var(--vt-brand-contrast)',
+        }}
       >
         <div
           className="w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs"
           style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.25)',
-            border: '1.5px solid rgba(255, 255, 255, 0.6)',
-            color: '#FFFFFF',
+            backgroundColor: 'var(--vt-brand-nav-active)',
+            border: '1.5px solid var(--vt-brand-nav-border)',
+            color: 'var(--vt-brand-contrast)',
           }}
         >
           {avatarInitial}
         </div>
         <div className="hidden md:block text-left">
-          <div className="text-xs font-bold text-white truncate max-w-[120px]">
+          <div className="text-xs font-bold truncate max-w-[120px]">
             {currentUser.fullName || currentUser.username}
           </div>
-          <div className="text-[9px] font-mono font-bold uppercase tracking-wider truncate text-white/80">
+          <div className="text-[9px] font-mono font-bold uppercase tracking-wider truncate opacity-80">
             {role.replace('_', ' ')}
           </div>
         </div>
-        <span className="material-symbols-outlined text-white text-sm">expand_more</span>
+        <span className="material-symbols-outlined text-sm">expand_more</span>
       </button>
 
       {userMenuOpen && (
@@ -463,7 +473,7 @@ function MobileNavDrawer({ filteredGroups, currentPath, currentUser, role, isDar
         className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-bold"
         style={getMobileLinkStyle(currentPath === '/', tokens)}
       >
-        <span className="material-symbols-outlined" style={{ fontSize: '17px', color: '#0213B2' }}>home</span>
+        <span className="material-symbols-outlined" style={{ fontSize: '17px', color: tokens.accentText }}>home</span>
         <span>Platform Landing</span>
       </Link>
 
@@ -489,7 +499,7 @@ function MobileNavDrawer({ filteredGroups, currentPath, currentUser, role, isDar
                     fontFamily: "'Montserrat', sans-serif",
                     color: isCurrent ? tokens.accentText : tokens.textSecondary,
                     backgroundColor: isCurrent ? tokens.activeBg : 'transparent',
-                    borderLeft: `3px solid ${isCurrent ? '#0213B2' : 'transparent'}`,
+                    borderLeft: `3px solid ${isCurrent ? 'var(--vt-brand-primary)' : 'transparent'}`,
                   }}
                 >
                   <div className="flex items-center gap-2">
@@ -576,15 +586,43 @@ function MobileNavDrawer({ filteredGroups, currentPath, currentUser, role, isDar
 export default function UnifiedNavbar() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { currentUser, role, logout } = useAuth()
+  const { currentUser, role, garage, logout } = useAuth()
   const { isDark } = useTheme()
   const [activeDropdown, setActiveDropdown] = useState(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [brandingSyncTick, setBrandingSyncTick] = useState(0)
   const navRef = useRef(null)
+
+  useEffect(() => {
+    const onBrandUpdate = () => setBrandingSyncTick((t) => t + 1)
+    window.addEventListener('vt:garage-branding-updated', onBrandUpdate)
+    return () => window.removeEventListener('vt:garage-branding-updated', onBrandUpdate)
+  }, [])
 
   const filteredGroups = getFilteredNavGroups(currentUser, role)
   const tokens = getNavThemeTokens(isDark)
+
+  const navBgColor = 'var(--vt-brand-primary)'
+  const navTextColor = 'var(--vt-brand-contrast)'
+  const navActiveBg = 'var(--vt-brand-nav-active)'
+  const navBorder = 'var(--vt-brand-nav-border)'
+  const navSubBg = 'var(--vt-brand-nav-subbg)'
+  const navDivider = 'var(--vt-brand-nav-divider)'
+
+  const garageIdKey = garage?.garageId || 'default'
+  const isProfileReset = brandingSyncTick >= 0 && typeof window !== 'undefined' && localStorage.getItem(`vt_profile_reset_${garageIdKey}`) === '1'
+  const isProfileSaved = brandingSyncTick >= 0 && typeof window !== 'undefined' && localStorage.getItem(`vt_profile_saved_${garageIdKey}`) === '1'
+  const hasCustomGarageLogo = Boolean(currentUser && garage?.logoUrl && !garage.logoUrl.endsWith('/images/logo.jpg'))
+  const hasCustomColor = Boolean(currentUser && garage?.primaryColor && garage.primaryColor.trim().toUpperCase() !== '#0213B2')
+  const canHidePlatformBrand = Boolean(currentUser && garage?.hidePlatformBrandAllowed && garage?.hidePlatformBrand)
+  const workshopDisplayName = currentUser ? (garage?.displayName || garage?.garageName) : null
+  const showCustomNavbarBrand = Boolean(
+    currentUser &&
+    garage &&
+    !isProfileReset &&
+    (hasCustomGarageLogo || hasCustomColor || canHidePlatformBrand || isProfileSaved)
+  )
 
   useEffect(() => {
     setActiveDropdown(null)
@@ -615,18 +653,52 @@ export default function UnifiedNavbar() {
   return (
     <header
       ref={navRef}
-      style={{ backgroundColor: '#0213B2', borderBottom: '1px solid rgba(255, 255, 255, 0.15)' }}
-      className="sticky top-0 z-50 h-16 text-white shadow-md select-none"
+      style={{
+        backgroundColor: navBgColor,
+        color: navTextColor,
+        borderBottom: `1px solid ${navDivider}`,
+      }}
+      className="sticky top-0 z-50 h-16 shadow-md select-none transition-colors duration-200"
     >
       <div className="w-full px-5 lg:px-8 xl:px-12 h-full flex items-center justify-between gap-4 xl:gap-8">
         <div className="shrink-0">
-          <Link to="/" className="block group" aria-label="Virtual Tune — Home">
-            <img
-              src={logoImg}
-              alt="Virtual Tune Logo"
-              className="block w-auto transition-transform duration-200 group-hover:scale-[1.02]"
-              style={{ height: '46px', maxWidth: '240px', objectFit: 'contain', objectPosition: 'left center' }}
-            />
+          <Link to="/" className="flex items-center gap-3 group" aria-label={showCustomNavbarBrand ? (workshopDisplayName || 'Workshop Home') : 'Virtual Tune — Home'}>
+            {showCustomNavbarBrand ? (
+              <>
+                {hasCustomGarageLogo && (
+                  <img
+                    src={resolveGarageAssetUrl(garage?.logoUrl)}
+                    crossOrigin="anonymous"
+                    alt={`${workshopDisplayName || 'Workshop'} Logo`}
+                    className="block w-auto transition-transform duration-200 group-hover:scale-[1.03]"
+                    style={{ height: '42px', maxWidth: '175px', objectFit: 'contain', objectPosition: 'left center' }}
+                  />
+                )}
+                <div className="leading-tight max-w-[260px]">
+                  <span
+                    className="block text-[15px] font-extrabold tracking-tight truncate uppercase"
+                    style={{ fontFamily: "'Montserrat', sans-serif", color: navTextColor }}
+                  >
+                    {workshopDisplayName}
+                  </span>
+                  {!canHidePlatformBrand && (
+                    <span
+                      className="block text-[11px] font-mono font-medium tracking-wide opacity-90 truncate"
+                      style={{ color: navTextColor }}
+                    >
+                      Powered by VIRTUAL TUNE
+                    </span>
+                  )}
+                </div>
+              </>
+            ) : (
+              <img
+                src={logoImg}
+                alt="Virtual Tune Logo"
+                className="block w-auto transition-transform duration-200 group-hover:scale-[1.02]"
+                style={{ height: '46px', maxWidth: '240px', objectFit: 'contain', objectPosition: 'left center' }}
+              />
+            )}
           </Link>
         </div>
 
@@ -641,6 +713,9 @@ export default function UnifiedNavbar() {
               currentPath={location.pathname}
               isOpen={activeDropdown === group.groupId}
               tokens={tokens}
+              navTextColor={navTextColor}
+              navActiveBg={navActiveBg}
+              navBorder={navBorder}
               onToggle={() => setActiveDropdown(prev => (prev === group.groupId ? null : group.groupId))}
               onOpen={() => setActiveDropdown(group.groupId)}
               onClose={() => setActiveDropdown(null)}
@@ -649,8 +724,8 @@ export default function UnifiedNavbar() {
 
           <Link
             to="/knowledge"
-            className="px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition-all duration-150 whitespace-nowrap hover:bg-[#0115BC] active:bg-[#06169B]"
-            style={navLinkStyle(location.pathname === '/knowledge')}
+            className="px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition-all duration-150 whitespace-nowrap hover:bg-white/10 active:bg-white/20"
+            style={navLinkStyle(location.pathname === '/knowledge', navTextColor, navActiveBg, navBorder)}
           >
             <span>Knowledge</span>
           </Link>
@@ -658,10 +733,10 @@ export default function UnifiedNavbar() {
           {role === 'ADMIN' && (
             <Link
               to="/admin"
-              className="px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition-all duration-150 whitespace-nowrap hover:bg-[#0115BC] active:bg-[#06169B]"
-              style={navLinkStyle(location.pathname === '/admin')}
+              className="px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition-all duration-150 whitespace-nowrap hover:bg-white/10 active:bg-white/20"
+              style={navLinkStyle(location.pathname === '/admin', navTextColor, navActiveBg, navBorder)}
             >
-              <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#FFFFFF' }}>admin_panel_settings</span>
+              <span className="material-symbols-outlined" style={{ fontSize: '16px', color: navTextColor }}>admin_panel_settings</span>
               <span>Platform Admin</span>
             </Link>
           )}
@@ -673,15 +748,15 @@ export default function UnifiedNavbar() {
           <button
             type="button"
             onClick={handleCartClick}
-            className="relative flex items-center justify-center p-2 rounded-lg transition-all duration-150 cursor-pointer hover:bg-[#0115BC]"
+            className="relative flex items-center justify-center p-2 rounded-lg transition-all duration-150 cursor-pointer hover:opacity-90"
             style={{
-              backgroundColor: location.pathname === '/cart' ? '#06169B' : 'rgba(255, 255, 255, 0.18)',
-              border: location.pathname === '/cart' ? '1.5px solid #FFFFFF' : '1px solid rgba(255, 255, 255, 0.3)',
-              color: '#FFFFFF',
+              backgroundColor: location.pathname === '/cart' ? navActiveBg : navSubBg,
+              border: location.pathname === '/cart' ? `1.5px solid ${navTextColor}` : `1px solid ${navBorder}`,
+              color: navTextColor,
             }}
             title={currentUser ? 'Parts Cart & B2B Procurement' : 'Sign in required to view Cart'}
           >
-            <span className="material-symbols-outlined text-lg" style={{ color: '#FFFFFF' }}>shopping_cart</span>
+            <span className="material-symbols-outlined text-lg" style={{ color: navTextColor }}>shopping_cart</span>
             {currentUser ? (
               <span
                 className="absolute -top-1 -right-1 w-4 h-4 text-[9px] font-bold font-mono rounded-full flex items-center justify-center text-white shadow-xs"
@@ -719,14 +794,14 @@ export default function UnifiedNavbar() {
           ) : (
             <Link
               to="/login"
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold font-['Montserrat'] uppercase tracking-wider transition-all duration-150 hover:bg-[#0115BC] active:bg-[#06169B] shadow-xs"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold font-['Montserrat'] uppercase tracking-wider transition-all duration-150 hover:opacity-90 shadow-xs"
               style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                border: '1px solid rgba(255, 255, 255, 0.4)',
-                color: '#ffffff',
+                backgroundColor: navSubBg,
+                border: `1px solid ${navBorder}`,
+                color: navTextColor,
               }}
             >
-              <span className="material-symbols-outlined text-base" style={{ color: '#ffffff' }}>login</span>
+              <span className="material-symbols-outlined text-base" style={{ color: navTextColor }}>login</span>
               <span>SIGN IN</span>
             </Link>
           )}
@@ -734,8 +809,8 @@ export default function UnifiedNavbar() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(prev => !prev)}
-            className="lg:hidden p-2 rounded-lg transition-colors hover:bg-[#0115BC]"
-            style={{ color: '#FFFFFF', backgroundColor: 'rgba(255, 255, 255, 0.18)', border: '1px solid rgba(255, 255, 255, 0.3)' }}
+            className="lg:hidden p-2 rounded-lg transition-colors hover:opacity-90"
+            style={{ color: navTextColor, backgroundColor: navSubBg, border: `1px solid ${navBorder}` }}
             aria-label="Toggle Navigation Menu"
           >
             <span className="material-symbols-outlined" style={{ fontSize: '22px' }}>
