@@ -8,4 +8,5 @@ public interface UserService {
     UserDTO getProfile(String username);
     UserDTO updateProfile(String username, UpdateProfileRequest request);
     void changePassword(String username, ChangePasswordRequest request);
+    void logoutAllDevices(String username);
 }

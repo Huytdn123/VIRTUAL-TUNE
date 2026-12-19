@@ -22,12 +22,18 @@ public class JwtUtil {
     private final long expirationMs = 86400000L; // 24 hours
 
     public String generateToken(Long userId, String username, String role, Integer garageId, List<String> permissions) {
+        return generateToken(userId, username, role, garageId, permissions, 0);
+    }
+
+    public String generateToken(Long userId, String username, String role, Integer garageId,
+                                List<String> permissions, Integer tokenVersion) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("userId", userId);
         claims.put("username", username);
         claims.put("role", role);
         claims.put("garageId", garageId);
         claims.put("permissions", permissions);
+        claims.put("tokenVersion", tokenVersion != null ? tokenVersion : 0);
 
         return Jwts.builder()
                 .claims(claims)
@@ -36,6 +42,14 @@ public class JwtUtil {
                 .expiration(new Date(System.currentTimeMillis() + expirationMs))
                 .signWith(key)
                 .compact();
+    }
+
+    public int extractTokenVersion(String token) {
+        Object val = extractAllClaims(token).get("tokenVersion");
+        if (val instanceof Number num) {
+            return num.intValue();
+        }
+        return 0;
     }
 
     public String extractUsername(String token) {

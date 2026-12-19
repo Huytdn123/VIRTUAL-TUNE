@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { garageApi, workOrderApi, quotationApi, carApi } from '../services/api'
+import { garageApi } from '../services/api'
 import DashboardTelemetryMetrics from '../components/dashboard/DashboardTelemetryMetrics'
 import DashboardActiveBays from '../components/dashboard/DashboardActiveBays'
 import DashboardFitmentMatrix from '../components/dashboard/DashboardFitmentMatrix'
 import DashboardConsultations from '../components/dashboard/DashboardConsultations'
+import OnboardingChecklistCard from '../components/dashboard/OnboardingChecklistCard'
 
 /**
  * GarageDashboardPage - Garage Operations & Executive Dashboard
@@ -13,13 +14,13 @@ import DashboardConsultations from '../components/dashboard/DashboardConsultatio
  */
 export default function GarageDashboardPage() {
   const navigate = useNavigate()
-  const { currentUser, role } = useAuth()
+  const [searchParams] = useSearchParams()
+  const { role, garage, trialDaysRemaining } = useAuth()
+  const [showOnboarding, setShowOnboarding] = useState(() => {
+    if (searchParams.get('onboarding') === '1') return true
+    return localStorage.getItem('vt_onboarding_dismissed') !== '1'
+  })
   const [metrics, setMetrics] = useState(null)
-  const [workOrders, setWorkOrders] = useState([])
-  const [quotations, setQuotations] = useState([])
-  const [cars, setCars] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
   const [toastMessage, setToastMessage] = useState(null)
 
   const showToast = (msg) => {
@@ -28,38 +29,16 @@ export default function GarageDashboardPage() {
   }
 
   const fetchDashboardData = async () => {
-    setLoading(true)
-    setError(null)
     try {
-      const [metricsData, woData, quoteData, carsData] = await Promise.allSettled([
-        garageApi.getMetrics(),
-        workOrderApi.getAll(),
-        quotationApi.getAll(),
-        carApi.getAll()
-      ])
-
-      if (metricsData.status === 'fulfilled') setMetrics(metricsData.value)
-      if (woData.status === 'fulfilled') {
-        const data = woData.value
-        setWorkOrders(Array.isArray(data) ? data : (data?.data || []))
-      }
-      if (quoteData.status === 'fulfilled') {
-        const data = quoteData.value
-        setQuotations(Array.isArray(data) ? data : (data?.data || []))
-      }
-      if (carsData.status === 'fulfilled') {
-        const data = carsData.value
-        setCars(Array.isArray(data) ? data : (data?.data || []))
-      }
+      const metricsData = await garageApi.getMetrics()
+      if (metricsData) setMetrics(metricsData)
     } catch (err) {
-      setError('Unable to load all data from server. Please try again.')
-    } finally {
-      setLoading(false)
+      console.warn('Unable to load garage metrics:', err)
     }
   }
 
   useEffect(() => {
-    fetchDashboardData()
+    void fetchDashboardData()
   }, [])
 
   const formatVnd = (num) => {
@@ -89,7 +68,7 @@ export default function GarageDashboardPage() {
               </span>
               <span className="text-[#0213B2] dark:text-[#60A5FA] font-bold">•</span>
               <span className="text-slate-600 dark:text-slate-400 text-xs font-mono font-medium flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />{' '}
                 Live Telemetry Synchronized
               </span>
             </div>
@@ -132,6 +111,18 @@ export default function GarageDashboardPage() {
             </button>
           </div>
         </div>
+
+        {/* ONBOARDING CHECKLIST FOR NEW GARAGE OWNERS */}
+        {role === 'GARAGE_OWNER' && showOnboarding && (
+          <OnboardingChecklistCard
+            garage={garage}
+            trialDaysRemaining={trialDaysRemaining}
+            onDismiss={() => {
+              localStorage.setItem('vt_onboarding_dismissed', '1')
+              setShowOnboarding(false)
+            }}
+          />
+        )}
 
         {/* 4 TELEMETRY METRIC CARDS */}
         <DashboardTelemetryMetrics metrics={metrics} formatVnd={formatVnd} />

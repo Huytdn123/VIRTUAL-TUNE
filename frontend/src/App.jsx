@@ -1,5 +1,5 @@
 import React, { useEffect, useState, Suspense } from 'react'
-import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation, Navigate, Link } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import UnifiedNavbar from './components/UnifiedNavbar'
@@ -19,17 +19,13 @@ import KnowledgeHubPage from './pages/KnowledgeHubPage'
 import PartsCartCheckoutPage from './pages/PartsCartCheckoutPage'
 import PartsStorePage from './pages/PartsStorePage'
 import AccountPage from './pages/AccountPage'
-
-// Replaces the old /login page — just opens the LoginModal overlay on the home screen
-function LoginRedirect() {
-  const { setLoginModalOpen } = useAuth()
-  const navigate = useNavigate()
-  useEffect(() => {
-    setLoginModalOpen(true)
-    void navigate('/', { replace: true })
-  }, [setLoginModalOpen, navigate])
-  return null
-}
+import LoginPage from './pages/LoginPage'
+import RegisterGaragePage from './pages/RegisterGaragePage'
+import VerifyEmailPage from './pages/VerifyEmailPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
+import AcceptInvitePage from './pages/AcceptInvitePage'
+import AdminOverviewPage from './pages/AdminOverviewPage'
 
 const GLOBAL_ROUTE_RULES = [
   { path: '/configurator', keywords: ['try configurator', 'cad configurator', 'launch 3d', 'start customizing', '3d config', 'cad staging', '3d studio'] },
@@ -58,6 +54,12 @@ function isGlobalInterceptIgnored(target, pathname, clickable) {
     target.closest('header') ||
     target.closest('input, textarea, select') ||
     pathname === '/login' ||
+    pathname.startsWith('/register') ||
+    pathname.startsWith('/verify-email') ||
+    pathname.startsWith('/forgot-password') ||
+    pathname.startsWith('/reset-password') ||
+    pathname.startsWith('/accept-invite') ||
+    pathname.startsWith('/admin') ||
     pathname.startsWith('/configurator') ||
     pathname.startsWith('/cars') ||
     pathname.startsWith('/quotation') ||
@@ -78,7 +80,7 @@ function isGlobalInterceptIgnored(target, pathname, clickable) {
 function InteractiveAppWrapper() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { isReadOnly, subscription } = useAuth()
+  const { isReadOnly, role } = useAuth()
   const [toast, setToast] = useState(null)
 
   // Scroll to top when changing route
@@ -88,7 +90,7 @@ function InteractiveAppWrapper() {
 
   useEffect(() => {
     const handleSubReadOnly = (e) => {
-      const msg = e.detail?.message || 'Gói thuê bao của xưởng đã hết hạn hoặc bị khóa (chế độ chỉ xem).'
+      const msg = e.detail?.message || 'Garage is in read-only mode. Renew your subscription to unlock.'
       setToast({ message: msg, type: 'error' })
       setTimeout(() => setToast(null), 4500)
     }
@@ -143,13 +145,19 @@ function InteractiveAppWrapper() {
 
       {/* Read-only banner when garage subscription is EXPIRED or LOCKED */}
       {isReadOnly && (
-        <div className="bg-amber-600 text-white text-xs font-['Montserrat'] font-semibold px-4 py-2 text-center flex items-center justify-center gap-2 z-40">
-          <span className="material-symbols-outlined text-base">warning</span>
-          <span>
-            {subscription?.effectiveStatus === 'LOCKED'
-              ? 'Xưởng đang bị khóa (chế độ chỉ xem). Vui lòng liên hệ quản trị viên nền tảng.'
-              : 'Gói dùng thử / thuê bao của xưởng đã hết hạn (chế độ chỉ xem). Vui lòng gia hạn gói để tạo hoặc chỉnh sửa dữ liệu.'}
-          </span>
+        <div className="bg-amber-600 text-white text-xs font-['Montserrat'] font-semibold px-4 py-2.5 text-center flex flex-wrap items-center justify-center gap-3 z-40">
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-base">warning</span>
+            <span>Garage is in read-only mode. Renew your subscription to unlock.</span>
+          </div>
+          {role === 'GARAGE_OWNER' && (
+            <Link
+              to="/account?tab=plan"
+              className="px-2.5 py-1 rounded-lg bg-white text-amber-900 font-bold hover:bg-amber-50 transition-colors"
+            >
+              Renew Plan
+            </Link>
+          )}
         </div>
       )}
 
@@ -165,8 +173,21 @@ function InteractiveAppWrapper() {
       <main className="flex-1 flex flex-col">
         <Suspense fallback={<PageLoadingFallback />}>
           <Routes>
-            {/* Authentication: open the modal overlay and go home */}
-            <Route path="/login" element={<LoginRedirect />} />
+            {/* Authentication, Email Verification & Staff Invitation */}
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterGaragePage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/accept-invite" element={<AcceptInvitePage />} />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminOverviewPage />
+                </ProtectedRoute>
+              }
+            />
 
           {/* Main Precision Modules with RBAC */}
           <Route path="/" element={<HomePage />} />
@@ -236,7 +257,7 @@ function InteractiveAppWrapper() {
             />
 
             {/* Legacy & Shortcut Aliases */}
-            <Route path="/my-builds" element={<Navigate to="/account" replace />} />
+            <Route path="/my-builds" element={<Navigate to="/account?tab=builds" replace />} />
             <Route path="/compatibility" element={<Navigate to="/fitment" replace />} />
             <Route path="/data-mapping" element={<Navigate to="/fitment" replace />} />
             <Route path="/marketplace" element={<Navigate to="/profile" replace />} />

@@ -18,7 +18,7 @@ public class Quotation {
     private String quotationNumber;
 
     @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "customer_id", nullable = false)
+    @JoinColumn(name = "customer_id")
     private User customer;
 
     @ManyToOne(fetch = FetchType.EAGER)
